@@ -1,13 +1,36 @@
-// main.js - P2 dan P3: mengambil data dari backend Flask lalu menampilkannya.
-// Alur: halaman terbuka -> ambil daftar lokasi -> ambil cuaca + prakiraan -> tampilkan.
+// main.js - Mengambil data cuaca & kewaspadaan karhutla untuk seluruh wilayah Indonesia.
 
-// Dipakai bila daftar lokasi dari server gagal dimuat
 const LOKASI_BAWAAN = { nama: 'Palangka Raya', provinsi: 'Kalimantan Tengah', lat: -2.21, lon: 113.92 };
+const KOTA_NUSANTARA = [
+    { nama: 'Palangka Raya', provinsi: 'Kalimantan Tengah', lat: -2.21, lon: 113.92 },
+    { nama: 'Pontianak', provinsi: 'Kalimantan Barat', lat: -0.02, lon: 109.34 },
+    { nama: 'Banjarmasin', provinsi: 'Kalimantan Selatan', lat: -3.32, lon: 114.59 },
+    { nama: 'Samarinda', provinsi: 'Kalimantan Timur', lat: -0.50, lon: 117.15 },
+    { nama: 'Balikpapan', provinsi: 'Kalimantan Timur', lat: -1.27, lon: 116.83 },
+    { nama: 'Banda Aceh', provinsi: 'Aceh', lat: 5.55, lon: 95.32 },
+    { nama: 'Medan', provinsi: 'Sumatera Utara', lat: 3.59, lon: 98.67 },
+    { nama: 'Pekanbaru', provinsi: 'Riau', lat: 0.51, lon: 101.45 },
+    { nama: 'Jambi', provinsi: 'Jambi', lat: -1.61, lon: 103.61 },
+    { nama: 'Palembang', provinsi: 'Sumatera Selatan', lat: -2.99, lon: 104.76 },
+    { nama: 'Jakarta Pusat', provinsi: 'DKI Jakarta', lat: -6.18, lon: 106.83 },
+    { nama: 'Bandung', provinsi: 'Jawa Barat', lat: -6.92, lon: 107.61 },
+    { nama: 'Semarang', provinsi: 'Jawa Tengah', lat: -6.97, lon: 110.42 },
+    { nama: 'Surabaya', provinsi: 'Jawa Timur', lat: -7.25, lon: 112.75 },
+    { nama: 'Denpasar', provinsi: 'Bali', lat: -8.65, lon: 115.22 },
+    { nama: 'Mataram', provinsi: 'Nusa Tenggara Barat', lat: -8.58, lon: 116.12 },
+    { nama: 'Kupang', provinsi: 'Nusa Tenggara Timur', lat: -10.17, lon: 123.61 },
+    { nama: 'Makassar', provinsi: 'Sulawesi Selatan', lat: -5.14, lon: 119.41 },
+    { nama: 'Manado', provinsi: 'Sulawesi Utara', lat: 1.49, lon: 124.84 },
+    { nama: 'Ambon', provinsi: 'Maluku', lat: -3.70, lon: 128.18 },
+    { nama: 'Jayapura', provinsi: 'Papua', lat: -2.53, lon: 140.72 },
+];
 const NAMA_HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 
-const $ = (id) => document.getElementById(id);   // jalan pintas: ambil elemen berdasarkan id
+const $ = (id) => document.getElementById(id);
 let daftarLokasi = [];
-let permintaanTerakhir = 0;   // untuk mengabaikan jawaban lama bila pengguna cepat berganti lokasi
+let lokasiAktif = null;
+let permintaanTerakhir = 0;
+let timerCari = null;
 
 // ---------- Alat bantu ----------
 async function ambilJSON(url) {
@@ -25,7 +48,7 @@ function angka(n, satuan = '') {
 function buat(tag, kelas, teks) {
     const el = document.createElement(tag);
     if (kelas) el.className = kelas;
-    if (teks !== undefined) el.textContent = teks;   // textContent aman: teks tidak dibaca sebagai HTML
+    if (teks !== undefined) el.textContent = teks;
     return el;
 }
 
@@ -33,6 +56,12 @@ function namaHari(tanggal, urutan) {
     if (urutan === 0) return 'Hari ini';
     const [y, m, d] = tanggal.split('-').map(Number);
     return NAMA_HARI[new Date(y, m - 1, d).getDay()];
+}
+
+function dalamBatasIndonesia(lat, lon) {
+    return Number.isFinite(lat) && Number.isFinite(lon)
+        && lat >= -11.5 && lat <= 6.5
+        && lon >= 94.0 && lon <= 141.5;
 }
 
 // ---------- Menampilkan data ke halaman ----------
@@ -51,7 +80,7 @@ function tampilkanCuaca(d) {
 
 function tampilkanPerJam(daftar) {
     const ol = $('daftar-jam');
-    ol.replaceChildren();   // hapus isi lama (data contoh atau lokasi sebelumnya)
+    ol.replaceChildren();
     daftar.forEach(function (j, i) {
         const li = buat('li');
         const batang = buat('span', 'hujan');
@@ -67,7 +96,7 @@ function tampilkanPerJam(daftar) {
 function tampilkanPerHari(daftar) {
     const ul = $('daftar-hari');
     ul.replaceChildren();
-    const batas = (n) => Math.min(36, Math.max(22, n));   // batang suhu memakai skala 22-36 derajat
+    const batas = (n) => Math.min(36, Math.max(22, n));
     daftar.forEach(function (h, i) {
         const li = buat('li');
         const rentang = buat('span', 'rentang');
@@ -85,11 +114,11 @@ function tampilkanPerHari(daftar) {
 }
 
 function tampilkanKewaspadaan(d) {
-    const tingkat = d.kategori.toLowerCase().replace(' ', '-');   // "Sangat tinggi" -> "sangat-tinggi"
+    const tingkat = d.kategori.toLowerCase().replace(' ', '-');
     $('kategori').textContent = d.kategori;
-    $('kategori').dataset.tingkat = tingkat;                       // CSS memilih warna dari atribut ini
+    $('kategori').dataset.tingkat = tingkat;
     $('skor-teks').textContent = 'Skor ' + d.skor + ' dari ' + d.skor_maks + ' poin (' + d.persen + '%)';
-    $('skala').style.setProperty('--skor', d.persen);              // menggeser penanda pada skala
+    $('skala').style.setProperty('--skor', d.persen);
     $('skala').setAttribute('aria-label', 'Skala kewaspadaan: skor ' + d.persen + ' persen, kategori ' + d.kategori);
 
     const badan = $('badan-faktor');
@@ -121,24 +150,26 @@ function tampilkanKesalahan(pesan) {
 
 // ---------- Memuat data satu lokasi ----------
 async function muatData(lokasi) {
+    lokasiAktif = lokasi;
+    window.lokasiCuacaAktif = lokasi;
     const nomor = ++permintaanTerakhir;
     const bagian = document.querySelectorAll('.cuaca, .prakiraan, .waspada');
     bagian.forEach(function (b) { b.classList.add('memuat'); });
-    $('status').textContent = 'Memuat data cuaca...';
+    $('status').textContent = 'Memuat data cuaca untuk ' + lokasi.label + '...';
     $('pesan-kesalahan').hidden = true;
     document.querySelectorAll('[data-lokasi]').forEach(function (e) { e.textContent = lokasi.label; });
 
     const kueri = 'lat=' + lokasi.lat + '&lon=' + lokasi.lon;
     try {
         const cuaca = await ambilJSON('/api/weather?' + kueri);
-        const prakiraan = await ambilJSON('/api/forecast?' + kueri);   // berurutan agar memakai cache
+        const prakiraan = await ambilJSON('/api/forecast?' + kueri);
         let risiko = null, galatRisiko = null;
         try {
-            risiko = await ambilJSON('/api/fire-risk?' + kueri);          // juga memakai cache
+            risiko = await ambilJSON('/api/fire-risk?' + kueri);
         } catch (e) {
-            galatRisiko = e;                                              // kegagalan skor tidak menggagalkan cuaca
+            galatRisiko = e;
         }
-        if (nomor !== permintaanTerakhir) return;                      // ada permintaan yang lebih baru
+        if (nomor !== permintaanTerakhir) return;
         tampilkanCuaca(cuaca);
         tampilkanPerJam(prakiraan.per_jam);
         tampilkanPerHari(prakiraan.per_hari);
@@ -161,17 +192,89 @@ async function muatData(lokasi) {
     }
 }
 
+// Dipanggil saat pengguna mengeklik titik di peta Leaflet
+window.pilihLokasiDariPeta = function (lat, lon, labelOpsional) {
+    const latBulat = Number(lat.toFixed(4));
+    const lonBulat = Number(lon.toFixed(4));
+    if (!dalamBatasIndonesia(latBulat, lonBulat)) {
+        $('status').textContent = 'Titik yang dipilih berada di luar batas wilayah Indonesia.';
+        return;
+    }
+    const label = labelOpsional || `Koordinat Peta (${latBulat}, ${lonBulat})`;
+    muatData({ nama: label, provinsi: 'Indonesia', lat: latBulat, lon: lonBulat, label: label });
+};
+
+// ---------- Pencarian kota se-Indonesia ----------
+function pasangPencarianLokasi() {
+    const inputCari = $('cari-lokasi');
+    const daftarSaran = $('hasil-cari-lokasi');
+    if (!inputCari || !daftarSaran) return;
+
+    inputCari.addEventListener('input', function () {
+        clearTimeout(timerCari);
+        const kueri = inputCari.value.trim();
+        if (kueri.length < 2) {
+            daftarSaran.hidden = true;
+            daftarSaran.replaceChildren();
+            return;
+        }
+        timerCari = setTimeout(async function () {
+            try {
+                const hasil = await ambilJSON('/api/cari-lokasi?q=' + encodeURIComponent(kueri));
+                daftarSaran.replaceChildren();
+                if (!hasil || hasil.length === 0) {
+                    const kosong = buat('li', 'saran-kosong', 'Lokasi tidak ditemukan di Indonesia.');
+                    daftarSaran.append(kosong);
+                    daftarSaran.hidden = false;
+                    return;
+                }
+                hasil.forEach(function (item) {
+                    const li = buat('li');
+                    const btn = buat('button', 'tombol-saran', item.label);
+                    btn.type = 'button';
+                    btn.addEventListener('click', function () {
+                        inputCari.value = item.label;
+                        daftarSaran.hidden = true;
+                        muatData(item);
+                    });
+                    li.append(btn);
+                    daftarSaran.append(li);
+                });
+                daftarSaran.hidden = false;
+            } catch (e) {
+                daftarSaran.hidden = true;
+            }
+        }, 300);
+    });
+
+    document.addEventListener('click', function (e) {
+        if (!e.target.closest('.kotak-cari-lokasi')) {
+            daftarSaran.hidden = true;
+        }
+    });
+}
+
 // ---------- Memulai halaman ----------
 async function mulai() {
     const pilih = $('pilih-lokasi');
+    let dariServer = [];
     try {
-        daftarLokasi = await ambilJSON('/api/lokasi');
+        dariServer = await ambilJSON('/api/lokasi');
     } catch (e) {
-        daftarLokasi = [];
+        dariServer = [];
     }
-    if (daftarLokasi.length === 0) daftarLokasi = [LOKASI_BAWAAN];
 
-    daftarLokasi.forEach(function (k) { k.label = k.nama + ', ' + k.provinsi; });
+    const petaNama = new Map();
+    [...dariServer, ...KOTA_NUSANTARA].forEach(function (k) {
+        if (!petaNama.has(k.nama)) {
+            petaNama.set(k.nama, Object.assign({}, k, { label: k.nama + ', ' + k.provinsi }));
+        }
+    });
+    daftarLokasi = Array.from(petaNama.values());
+    if (daftarLokasi.length === 0) {
+        daftarLokasi = [Object.assign({}, LOKASI_BAWAAN, { label: LOKASI_BAWAAN.nama + ', ' + LOKASI_BAWAAN.provinsi })];
+    }
+
     pilih.replaceChildren();
     daftarLokasi.forEach(function (k, i) {
         const opsi = buat('option', '', k.label);
@@ -179,11 +282,40 @@ async function mulai() {
         pilih.append(opsi);
     });
 
-    const lokasiTerpilih = function () { return daftarLokasi[Number(pilih.value)]; };
-    pilih.addEventListener('change', function () { muatData(lokasiTerpilih()); });
-    $('coba-lagi').addEventListener('click', function () { muatData(lokasiTerpilih()); });
+    pilih.addEventListener('change', function () {
+        const k = daftarLokasi[Number(pilih.value)];
+        if (k) muatData(k);
+    });
 
-    muatData(lokasiTerpilih());
+    $('coba-lagi').addEventListener('click', function () {
+        if (lokasiAktif) muatData(lokasiAktif);
+    });
+
+    const btnGps = $('btn-lokasi-gps');
+    if (btnGps) {
+        btnGps.addEventListener('click', function () {
+            if (!navigator.geolocation) {
+                $('status').textContent = 'Browser Anda tidak mendukung geolokasi.';
+                return;
+            }
+            $('status').textContent = 'Mengambil koordinat perangkat...';
+            navigator.geolocation.getCurrentPosition(
+                function (pos) {
+                    window.pilihLokasiDariPeta(
+                        pos.coords.latitude,
+                        pos.coords.longitude,
+                        `Lokasi Perangkat (${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)})`
+                    );
+                },
+                function () {
+                    $('status').textContent = 'Izin lokasi ditolak atau gagal diambil.';
+                }
+            );
+        });
+    }
+
+    pasangPencarianLokasi();
+    muatData(daftarLokasi[0]);
 }
 
 mulai();

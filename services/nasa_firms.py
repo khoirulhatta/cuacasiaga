@@ -12,8 +12,8 @@ import requests
 
 URL_DASAR = "https://firms.modaps.eosdis.nasa.gov/api/area/csv"
 SUMBER_SATELIT = "VIIRS_SNPP_NRT"
-# Kotak batas wilayah Kalimantan: barat, selatan, timur, utara
-BBOX_KALIMANTAN = "108.0,-4.5,119.5,4.8"
+# Kotak batas wilayah seluruh Indonesia: barat, selatan, timur, utara
+BBOX_INDONESIA = "94.0,-11.5,141.5,6.5"
 TIMEOUT_DETIK = 12
 
 
@@ -56,13 +56,13 @@ def _format_waktu_utc(tanggal, jam_hhmm):
     return f"{tanggal} UTC"
 
 
-def ambil_hotspot_kalimantan():
-    """Mengambil seluruh titik hotspot 24 jam terakhir di wilayah Kalimantan."""
+def ambil_hotspot_indonesia():
+    """Mengambil seluruh titik hotspot 24 jam terakhir di wilayah Indonesia."""
     api_key = os.environ.get("FIRMS_MAP_KEY", "").strip()
     if not api_key:
         raise FirmsBelumDikonfigurasi("API key NASA FIRMS (FIRMS_MAP_KEY) belum diatur.")
 
-    url = f"{URL_DASAR}/{api_key}/{SUMBER_SATELIT}/{BBOX_KALIMANTAN}/1"
+    url = f"{URL_DASAR}/{api_key}/{SUMBER_SATELIT}/{BBOX_INDONESIA}/1"
     try:
         r = requests.get(url, timeout=TIMEOUT_DETIK)
         r.raise_for_status()
@@ -101,6 +101,10 @@ def ambil_hotspot_kalimantan():
         })
 
     return daftar_titik
+
+
+# Alias kompatibilitas untuk pengujian yang sudah ada
+ambil_hotspot_kalimantan = ambil_hotspot_indonesia
 
 
 def hitung_dalam_radius(daftar_titik, lat, lon, radius_km=50.0):

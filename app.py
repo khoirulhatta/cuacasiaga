@@ -6,6 +6,7 @@ import json
 import os
 from datetime import datetime, timezone
 
+
 def _muat_file_env():
     """Membaca variabel dari file .env saat dijalankan secara lokal."""
     folder = os.path.dirname(os.path.abspath(__file__))
@@ -23,8 +24,10 @@ def _muat_file_env():
             if kunci:
                 os.environ.setdefault(kunci, nilai)
 
+
 _muat_file_env()
 
+import requests
 from flask import Flask, jsonify, request
 
 from services import nasa_firms as firms
@@ -35,9 +38,10 @@ from services.cache import TTLCache
 # static_folder="public": saat dijalankan lokal, Flask menampilkan isi folder public
 app = Flask(__name__, static_folder="public", static_url_path="")
 
-# Hasil Open-Meteo disimpan 30 menit per lokasi; NASA FIRMS 45 menit (NFR-04)
+# Hasil Open-Meteo disimpan 30 menit per lokasi; NASA FIRMS 45 menit; pencarian kota 60 menit
 cache_cuaca = TTLCache(ttl_detik=30 * 60)
 cache_hotspot = TTLCache(ttl_detik=45 * 60)
+cache_pencarian = TTLCache(ttl_detik=60 * 60)
 
 FOLDER_PROYEK = os.path.dirname(os.path.abspath(__file__))
 
@@ -64,16 +68,16 @@ def ambil_data_cuaca(lat, lon):
 
 
 def ambil_paket_hotspot():
-    """Mengambil daftar titik hotspot Kalimantan dari cache atau NASA FIRMS."""
-    paket = cache_hotspot.ambil("kalimantan")
+    """Mengambil daftar titik hotspot Indonesia dari cache atau NASA FIRMS."""
+    paket = cache_hotspot.ambil("indonesia")
     if paket is not None:
         return paket, True
-    titik = firms.ambil_hotspot_kalimantan()
+    titik = firms.ambil_hotspot_indonesia()
     paket = {
         "titik": titik,
         "diperbarui": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
-    cache_hotspot.simpan("kalimantan", paket)
+    cache_hotspot.simpan("indonesia", paket)
     return paket, False
 
 
@@ -110,6 +114,60 @@ def health():
 @app.get("/api/lokasi")
 def lokasi():
     return jsonify(muat_lokasi())
+
+
+@app.get("/api/cari-lokasi")
+def cari_lokasi():
+    """Mencari kota, kabupaten, atau kecamatan di seluruh Indonesia."""
+    kueri = (request.args.get("q") or "").strip()
+    if len(kueri) < 2:
+        return jsonify([])
+
+    kunci_cache = kueri.lower()
+    tersimpan = cache_pencarian.ambil(kunci_cache)
+    if tersimpan is not None:
+        return jsonify(tersimpan)
+
+    try:
+        r = requests.get(
+            "https://geocoding-api.open-meteo.com/v1/search",
+            params={
+                "name": kueri,
+                "count": 8,
+                "language": "id",
+                "format": "json",
+                "countryCode": "ID",
+            },
+            timeout=10,
+        )
+        r.raise_for_status()
+        data = r.json()
+    except requests.RequestException:
+        return jsonify({"error": "Layanan pencarian lokasi sementara tidak tersedia."}), 502
+
+    hasil = []
+    for item in data.get("results") or []:
+        nama = item.get("name")
+        provinsi = item.get("admin1") or "Indonesia"
+        kabupaten = item.get("admin2")
+        lat = item.get("latitude")
+        lon = item.get("longitude")
+        if not nama or lat is None or lon is None:
+            continue
+        bagian_label = [nama]
+        if kabupaten and kabupaten.lower() != nama.lower():
+            bagian_label.append(kabupaten)
+        bagian_label.append(provinsi)
+        hasil.append({
+            "nama": nama,
+            "provinsi": provinsi,
+            "lat": round(float(lat), 4),
+            "lon": round(float(lon), 4),
+            "label": ", ".join(bagian_label),
+        })
+
+    cache_pencarian.simpan(kunci_cache, hasil)
+    return jsonify(hasil)
 
 
 @app.get("/api/weather")
@@ -157,7 +215,7 @@ def fire_risk():
 
 @app.get("/api/hotspots")
 def hotspots():
-    """Mengembalikan titik panas 24 jam terakhir wilayah Kalimantan dari NASA FIRMS."""
+    """Mengembalikan titik panas 24 jam terakhir wilayah Indonesia dari NASA FIRMS."""
     try:
         paket, dari_cache = ambil_paket_hotspot()
     except firms.FirmsBelumDikonfigurasi as e:
@@ -172,7 +230,7 @@ def hotspots():
 
     return jsonify({
         "aktif": True,
-        "wilayah": "Kalimantan",
+        "wilayah": "Indonesia",
         "rentang": "24 jam terakhir",
         "jumlah": len(paket["titik"]),
         "titik": paket["titik"],

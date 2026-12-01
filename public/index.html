@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>WeatherGuard | Cuaca dan kewaspadaan karhutla</title>
     <meta name="description"
-        content="Cuaca, prakiraan hujan, dan indikator kewaspadaan karhutla untuk Indonesia dengan fokus Kalimantan.">
+        content="Cuaca, prakiraan hujan, dan indikator kewaspadaan karhutla untuk seluruh wilayah Indonesia.">
 
     <!-- Font dari Google Fonts. Kalau gagal dimuat, browser memakai font cadangan di style.css -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -20,8 +20,6 @@
     <link rel="stylesheet" href="/css/style.css">
     <script src="/js/main.js" defer></script>
     <script src="/js/laporan.js" defer></script>
-    <link rel="stylesheet" href="/css/style.css">
-    <script src="/js/main.js" defer></script>
 </head>
 
 <body>
@@ -59,19 +57,28 @@
                 tata letak.</span>
         </p>
 
-        <!-- ===== 3. PILIH LOKASI (FR-02) ===== -->
+        <!-- ===== 3. PILIH LOKASI SELURUH INDONESIA (FR-02) ===== -->
         <section class="bungkus lokasi" aria-labelledby="judul-lokasi">
             <h1 id="judul-lokasi" class="judul-halaman">Cuaca dan kewaspadaan karhutla</h1>
-            <div class="pilih-lokasi">
-                <label for="pilih-lokasi">Pilih lokasi</label>
-                <select id="pilih-lokasi" name="lokasi">
-                    <option value="Palangka Raya, Kalimantan Tengah" selected>Palangka Raya, Kalimantan Tengah</option>
-                    <option value="Pontianak, Kalimantan Barat">Pontianak, Kalimantan Barat</option>
-                    <option value="Banjarmasin, Kalimantan Selatan">Banjarmasin, Kalimantan Selatan</option>
-                    <option value="Samarinda, Kalimantan Timur">Samarinda, Kalimantan Timur</option>
-                    <option value="Balikpapan, Kalimantan Timur">Balikpapan, Kalimantan Timur</option>
-                </select>
+            <div class="kontrol-lokasi-grid">
+                <div class="pilih-lokasi kotak-cari-lokasi">
+                    <label for="cari-lokasi">Cari kota / kecamatan di Indonesia</label>
+                    <input type="search" id="cari-lokasi"
+                        placeholder="Ketik nama kota, misal: Pekanbaru, Makassar, Bandung..." autocomplete="off">
+                    <ul id="hasil-cari-lokasi" class="daftar-saran-lokasi" hidden></ul>
+                </div>
+                <div class="pilih-lokasi">
+                    <label for="pilih-lokasi">Atau pilih kota cepat</label>
+                    <select id="pilih-lokasi" name="lokasi">
+                        <option value="0" selected>Palangka Raya, Kalimantan Tengah</option>
+                    </select>
+                </div>
+                <div class="aksi-gps-lokasi">
+                    <button type="button" id="btn-lokasi-gps" class="tombol-sekunder">Gunakan lokasi saya</button>
+                </div>
             </div>
+            <p class="petunjuk">Tip: Anda juga dapat mengeklik titik mana saja pada peta di bawah untuk mengecek cuaca
+                dan risiko karhutla di lokasi tersebut.</p>
             <!-- Status pemuatan; dibaca pembaca layar karena aria-live -->
             <p id="status" class="status" role="status" aria-live="polite"></p>
         </section>
@@ -277,13 +284,15 @@
     <!-- ===== 8. FOOTER: sumber data dan disclaimer (FR-09) ===== -->
     <footer class="situs-footer" id="sumber">
         <div class="bungkus">
-            <p><strong>Sumber data:</strong> <a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a>.
-                Rencana: pembanding BMKG, hotspot NASA FIRMS (opsional), peta OpenStreetMap.</p>
+            <p><strong>Sumber data:</strong> <a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a>, titik
+                panas satelit oleh <a href="https://firms.modaps.eosdis.nasa.gov/">NASA FIRMS</a>, peta oleh
+                OpenStreetMap, dan laporan warga komunitas.</p>
             <p>Informasi ini bersifat indikatif dan bukan peringatan resmi. Rujukan resmi: BMKG dan Kementerian
                 Kehutanan (SiPongi+).</p>
             <p class="meta">Proyek pembelajaran mata kuliah Rekayasa Perangkat Lunak. Nonkomersial.</p>
         </div>
     </footer>
+
     <!-- MODAL 1: MASUK (UC-07) -->
     <dialog id="modal-masuk" class="modal-kotak" aria-labelledby="judul-modal-masuk">
         <form id="form-masuk" class="form-modal">

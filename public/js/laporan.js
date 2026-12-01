@@ -87,13 +87,23 @@ async function kompresDanHapusExif(file) {
 // ---------- 2. Inisialisasi Peta Leaflet ----------
 function siapkanPetaUtama() {
     if (petaUtama || !window.L) return;
-    petaUtama = L.map('peta-utama').setView([-1.5, 113.9], 6);
+    petaUtama = L.map('peta-utama').setView([-2.5, 118.0], 5);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 18,
         attribution: '&copy; OpenStreetMap contributors',
     }).addTo(petaUtama);
     lapisanHotspot = L.layerGroup().addTo(petaUtama);
     lapisanMarkerUtama = L.layerGroup().addTo(petaUtama);
+
+    petaUtama.on('click', (e) => {
+        if (typeof window.pilihLokasiDariPeta === 'function') {
+            window.pilihLokasiDariPeta(e.latlng.lat, e.latlng.lng);
+            L.popup()
+                .setLatLng(e.latlng)
+                .setContent(`Memuat cuaca & risiko karhutla di:<br><strong>${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)}</strong>`)
+                .openOn(petaUtama);
+        }
+    });
 }
 
 function siapkanPetaPin() {
@@ -141,7 +151,7 @@ async function muatHotspotPeta() {
         }
 
         if (!data.titik || data.titik.length === 0) {
-            statusEl.textContent = 'Tidak terdeteksi titik hotspot di Kalimantan dalam 24 jam terakhir (Sumber: NASA FIRMS).';
+            statusEl.textContent = 'Tidak terdeteksi titik hotspot di Indonesia dalam 24 jam terakhir (Sumber: NASA FIRMS).';
             return;
         }
 
@@ -175,7 +185,7 @@ async function muatHotspotPeta() {
             hour: '2-digit',
             minute: '2-digit',
         });
-        statusEl.textContent = `Ditemukan ${data.jumlah} titik hotspot di Kalimantan (24 jam terakhir). Diperbarui pukul ${jamAmbil}. Sumber: NASA FIRMS.`;
+        statusEl.textContent = `Ditemukan ${data.jumlah} titik hotspot di Indonesia (24 jam terakhir). Diperbarui pukul ${jamAmbil}. Sumber: NASA FIRMS.`;
     } catch (err) {
         statusEl.textContent = 'Data hotspot NASA FIRMS sementara tidak dapat dimuat.';
     }
