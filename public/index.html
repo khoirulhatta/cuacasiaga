@@ -14,7 +14,12 @@
     <link
         href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Public+Sans:wght@400;500;600&display=swap"
         rel="stylesheet">
-
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer crossorigin=""></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/main.js" defer></script>
+    <script src="/js/laporan.js" defer></script>
     <link rel="stylesheet" href="/css/style.css">
     <script src="/js/main.js" defer></script>
 </head>
@@ -35,10 +40,12 @@
                 </ul>
             </nav>
             <div class="aksi-header">
-                <!-- Dua tombol ini baru aktif di tahap P5 (laporan warga) -->
-                <button type="button" class="tombol tombol-utama" disabled title="Tersedia di tahap berikutnya">Lapor
-                    kebakaran</button>
-                <button type="button" class="tombol" disabled title="Tersedia di tahap berikutnya">Masuk</button>
+                <span id="info-pengguna" class="info-pengguna" hidden></span>
+                <button type="button" id="btn-buka-lapor" class="tombol tombol-utama">Lapor kebakaran</button>
+                <button type="button" id="btn-buka-masuk" class="tombol">Masuk</button>
+                <button type="button" id="btn-riwayat" class="tombol" hidden>Riwayat saya</button>
+                <button type="button" id="btn-moderasi" class="tombol tombol-admin" hidden>Moderasi</button>
+                <button type="button" id="btn-keluar" class="tombol" hidden>Keluar</button>
             </div>
         </div>
     </header>
@@ -223,31 +230,47 @@
             </ul>
         </section>
 
-        <!-- ===== 6. PETA HOTSPOT (FR-12, fitur Should) ===== -->
+        <!-- ===== 6. PETA HOTSPOT & SEBARAN LAPORAN WARGA (FR-12, UC-04, UC-05) ===== -->
         <section class="bungkus peta" id="peta" aria-labelledby="judul-peta">
-            <h2 id="judul-peta">Peta hotspot</h2>
-            <div class="peta-kotak" role="img" aria-label="Tempat peta hotspot Kalimantan">
-                <p>Peta hotspot Kalimantan akan tampil di sini.</p>
-                <p class="meta">Fitur sebaiknya ada (Should), dikerjakan di tahap P3 bila waktu cukup.</p>
+            <h2 id="judul-peta">Peta hotspot dan laporan warga</h2>
+            <p class="petunjuk">Menampilkan titik panas satelit (NASA FIRMS, 24 jam terakhir) dan laporan warga
+                terverifikasi.</p>
+            <div class="legenda-peta" aria-label="Keterangan simbol peta">
+                <span><i class="titik-legenda hotspot-tinggi"></i> Hotspot kepercayaan tinggi</span>
+                <span><i class="titik-legenda hotspot-sedang"></i> Hotspot kepercayaan rendah/sedang</span>
+                <span><i class="titik-legenda pin-laporan"></i> Pin laporan warga terverifikasi</span>
             </div>
+            <p id="status-hotspot" class="status" role="status" aria-live="polite">Memuat data hotspot NASA FIRMS...</p>
+            <div id="peta-utama" class="peta-interaktif" role="region"
+                aria-label="Peta interaktif hotspot dan laporan warga"></div>
         </section>
 
-        <!-- ===== 7. LAPORAN WARGA (FR-19, FR-23; contoh statis) ===== -->
+        <!-- ===== 7. LAPORAN WARGA (FR-19, FR-20, FR-21, FR-23) ===== -->
         <section class="bungkus laporan" id="laporan" aria-labelledby="judul-laporan">
             <h2 id="judul-laporan">Laporan warga terbaru</h2>
             <p class="banner-darurat">
-                Laporan warga belum dikonfirmasi petugas. Jika api membahayakan, segera hubungi [nomor darurat atau BPBD
-                setempat]. Laporan di sini bukan pengganti panggilan darurat.
+                <strong>Peringatan darurat:</strong> Laporan warga berstatus <em>belum dikonfirmasi petugas</em> dan
+                bukan pengganti panggilan darurat. Jika api membahayakan, segera hubungi <strong>112</strong>,
+                <strong>BPBD setempat</strong>, atau <strong>Manggala Agni</strong>.
             </p>
-            <article class="kartu-laporan">
-                <div class="foto-contoh" aria-hidden="true">Foto bukti</div>
-                <div class="isi-laporan">
-                    <p class="tanda-contoh">CONTOH / DEMO</p>
-                    <h3>[Nama lokasi contoh]</h3>
-                    <p>Laporan contoh untuk memperlihatkan tampilan. Bukan kejadian nyata.</p>
-                    <p class="meta">[Waktu kejadian] &middot; Status: Terverifikasi (contoh)</p>
-                </div>
-            </article>
+
+            <!-- Panel Moderasi Admin tampil langsung di atas saat akun Admin masuk -->
+            <div id="panel-moderasi" class="panel-kelola panel-moderasi" hidden>
+                <h3>Moderasi laporan warga (Admin)</h3>
+                <p class="meta">Tinjau foto bukti, koordinat, dan deskripsi sebelum menyetujui laporan untuk tayang
+                    publik.</p>
+                <div id="daftar-moderasi" class="daftar-laporan"></div>
+            </div>
+
+            <p id="status-laporan" class="status" role="status" aria-live="polite">Memuat laporan warga...</p>
+            <div id="daftar-laporan" class="daftar-laporan"></div>
+
+            <!-- Panel Riwayat Laporan Saya -->
+            <div id="panel-riwayat" class="panel-kelola" hidden>
+                <h3>Riwayat laporan saya</h3>
+                <p class="meta">Pantau status verifikasi, alasan penolakan, atau hapus laporan Anda sendiri.</p>
+                <div id="daftar-riwayat" class="daftar-laporan"></div>
+            </div>
         </section>
     </main>
 
@@ -261,7 +284,98 @@
             <p class="meta">Proyek pembelajaran mata kuliah Rekayasa Perangkat Lunak. Nonkomersial.</p>
         </div>
     </footer>
+    <!-- MODAL 1: MASUK (UC-07) -->
+    <dialog id="modal-masuk" class="modal-kotak" aria-labelledby="judul-modal-masuk">
+        <form id="form-masuk" class="form-modal">
+            <div class="modal-kepala">
+                <h2 id="judul-modal-masuk">Masuk ke WeatherGuard</h2>
+                <button type="button" class="tombol-tutup" data-tutup="modal-masuk" aria-label="Tutup">&times;</button>
+            </div>
+            <p class="catatan-demo">Pendaftaran akun publik dinonaktifkan pada versi demo. Silakan masuk menggunakan
+                akun yang telah disiapkan admin.</p>
+            <p id="galat-masuk" class="pesan-kesalahan" role="alert" hidden></p>
+            <div class="bidang">
+                <label for="input-email">Email</label>
+                <input type="email" id="input-email" required autocomplete="email">
+            </div>
+            <div class="bidang">
+                <label for="input-sandi">Kata sandi</label>
+                <input type="password" id="input-sandi" required autocomplete="current-password">
+            </div>
+            <div class="modal-kaki">
+                <button type="button" class="tombol-sekunder" data-tutup="modal-masuk">Batal</button>
+                <button type="submit" id="btn-submit-masuk" class="tombol tombol-utama">Masuk</button>
+            </div>
+        </form>
+    </dialog>
 
+    <!-- MODAL 2: FORM LAPOR KEBAKARAN (UC-06) -->
+    <dialog id="modal-lapor" class="modal-kotak modal-lebar" aria-labelledby="judul-modal-lapor">
+        <form id="form-lapor" class="form-modal">
+            <div class="modal-kepala">
+                <h2 id="judul-modal-lapor">Buat laporan kebakaran</h2>
+                <button type="button" class="tombol-tutup" data-tutup="modal-lapor" aria-label="Tutup">&times;</button>
+            </div>
+            <p class="banner-darurat">
+                Laporan ini akan ditinjau admin sebelum tayang publik. Untuk keadaan darurat, hubungi
+                <strong>112</strong> atau <strong>BPBD setempat</strong> terlebih dahulu.
+            </p>
+            <p id="galat-lapor" class="pesan-kesalahan" role="alert" hidden></p>
+
+            <div class="bidang">
+                <label for="input-foto">Foto bukti (1–3 foto: JPG, PNG, atau WebP; maks. 5 MB/foto)</label>
+                <input type="file" id="input-foto" accept="image/jpeg,image/png,image/webp" multiple required>
+                <small class="meta">Foto otomatis dikompresi di bawah 500 KB dan metadata lokasi (EXIF) dihapus demi
+                    privasi.</small>
+            </div>
+
+            <div class="bidang">
+                <div class="baris-label">
+                    <label>Pin lokasi kejadian (klik atau geser pin di peta)</label>
+                    <button type="button" id="btn-lokasi-saya" class="tombol-sekunder tombol-mini">Gunakan lokasi
+                        perangkat</button>
+                </div>
+                <div id="peta-pin" class="peta-pin"></div>
+                <p id="teks-koordinat" class="meta">Koordinat terpilih: -2.2100, 113.9200</p>
+            </div>
+
+            <div class="bidang">
+                <label for="input-waktu">Waktu kejadian (maksimal 24 jam terakhir)</label>
+                <input type="datetime-local" id="input-waktu" required>
+            </div>
+
+            <div class="bidang">
+                <label for="input-deskripsi">Deskripsi singkat kejadian (10–300 karakter)</label>
+                <textarea id="input-deskripsi" rows="3" minlength="10" maxlength="300" required
+                    placeholder="Contoh: Terlihat asap tebal dan api di semak belukar dekat permukiman warga..."></textarea>
+            </div>
+
+            <div class="bidang-centang">
+                <input type="checkbox" id="input-pernyataan" required>
+                <label for="input-pernyataan">Saya menyatakan informasi dan foto ini benar sepengetahuan saya, serta
+                    memahami bahwa laporan akan diperiksa admin sebelum ditayangkan.</label>
+            </div>
+
+            <div class="modal-kaki">
+                <button type="button" class="tombol-sekunder" data-tutup="modal-lapor">Batal</button>
+                <button type="submit" id="btn-submit-lapor" class="tombol tombol-utama">Kirim laporan</button>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- MODAL 3: DETAIL LAPORAN (UC-05) -->
+    <dialog id="modal-detail" class="modal-kotak modal-lebar" aria-labelledby="judul-modal-detail">
+        <div class="form-modal">
+            <div class="modal-kepala">
+                <h2 id="judul-modal-detail">Detail laporan warga</h2>
+                <button type="button" class="tombol-tutup" data-tutup="modal-detail" aria-label="Tutup">&times;</button>
+            </div>
+            <div id="isi-detail"></div>
+            <div class="modal-kaki">
+                <button type="button" class="tombol-sekunder" data-tutup="modal-detail">Tutup</button>
+            </div>
+        </div>
+    </dialog>
 </body>
 
 </html>
