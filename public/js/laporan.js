@@ -13,6 +13,8 @@ let lapisanMarkerUtama = null;
 let petaPin = null;
 let markerPin = null;
 let koordinatPin = { lat: -2.21, lon: 113.92 };
+let alamatPin = '';
+let timerGeocode = null;
 let lapisanHotspot = null;
 
 // ---------- 1. Alat Bantu & Kompresi Foto (Hapus EXIF + < 500 KB, NFR-11) ----------
@@ -127,9 +129,28 @@ function siapkanPetaPin() {
 
 function perbaruiPin(lat, lon) {
     koordinatPin = { lat: Number(lat.toFixed(5)), lon: Number(lon.toFixed(5)) };
+    alamatPin = '';
     if (markerPin) markerPin.setLatLng([koordinatPin.lat, koordinatPin.lon]);
     if (petaPin) petaPin.panTo([koordinatPin.lat, koordinatPin.lon]);
-    el('teks-koordinat').textContent = `Koordinat terpilih: ${koordinatPin.lat}, ${koordinatPin.lon}`;
+
+    const teksEl = el('teks-koordinat');
+    teksEl.textContent = `Koordinat: ${koordinatPin.lat}, ${koordinatPin.lon} — Memuat nama wilayah...`;
+
+    clearTimeout(timerGeocode);
+    timerGeocode = setTimeout(async () => {
+        try {
+            const res = await fetch(`/api/reverse-geocode?lat=${koordinatPin.lat}&lon=${koordinatPin.lon}`);
+            const data = await res.json();
+            if (res.ok && data.alamat) {
+                alamatPin = data.alamat;
+                teksEl.textContent = `Koordinat: ${koordinatPin.lat}, ${koordinatPin.lon} (${alamatPin})`;
+            } else {
+                teksEl.textContent = `Koordinat terpilih: ${koordinatPin.lat}, ${koordinatPin.lon}`;
+            }
+        } catch {
+            teksEl.textContent = `Koordinat terpilih: ${koordinatPin.lat}, ${koordinatPin.lon}`;
+        }
+    }, 350);
 }
 
 // ---------- 2b. Memuat Titik Hotspot NASA FIRMS (UC-04) ----------
@@ -261,9 +282,13 @@ function buatKartuLaporan(item, mode) {
     isi.append(barisLencana);
 
     isi.append(buatEl('p', '', item.deskripsi));
-    isi.append(buatEl('p', 'meta',
-        `Koordinat: ${item.latitude.toFixed(4)}, ${item.longitude.toFixed(4)} • Kejadian: ${formatWaktu(item.waktu_kejadian)}`
-    ));
+
+    const infoMeta = [];
+    if (item.lokasi_nama) infoMeta.push(item.lokasi_nama);
+    if (item.nama_pelapor) infoMeta.push(`Pelapor: ${item.nama_pelapor}`);
+    infoMeta.push(`Koordinat: ${item.latitude.toFixed(4)}, ${item.longitude.toFixed(4)}`);
+    infoMeta.push(`Kejadian: ${formatWaktu(item.waktu_kejadian)}`);
+    isi.append(buatEl('p', 'meta', infoMeta.join(' • ')));
 
     if (mode === 'riwayat' && item.status === 'ditolak' && item.alasan_penolakan) {
         isi.append(buatEl('p', 'pesan-kesalahan', `Alasan penolakan: ${item.alasan_penolakan}`));
@@ -319,7 +344,7 @@ async function muatLaporanPublik() {
 
     const { data, error } = await sb
         .from('laporan')
-        .select('id, latitude, longitude, deskripsi, waktu_kejadian, status, is_demo, foto_laporan(path_storage)')
+        .select('id, latitude, longitude, lokasi_nama, nama_pelapor, deskripsi, waktu_kejadian, status, is_demo, foto_laporan(path_storage)')
         .eq('status', 'terverifikasi')
         .order('dibuat_pada', { ascending: false })
         .limit(20);
@@ -348,6 +373,12 @@ async function muatLaporanPublik() {
                 buatEl('br'),
                 document.createTextNode(item.deskripsi)
             );
+            if (item.lokasi_nama) {
+                popup.append(buatEl('br'), buatEl('small', '', `Wilayah: ${item.lokasi_nama}`));
+            }
+            if (item.nama_pelapor) {
+                popup.append(buatEl('br'), buatEl('small', '', `Pelapor: ${item.nama_pelapor}`));
+            }
             L.marker([item.latitude, item.longitude]).bindPopup(popup).addTo(lapisanMarkerUtama);
         }
     });
@@ -357,7 +388,7 @@ async function muatRiwayatSaya() {
     const wadah = el('daftar-riwayat');
     const { data, error } = await sb
         .from('laporan')
-        .select('id, latitude, longitude, deskripsi, waktu_kejadian, status, alasan_penolakan, is_demo, foto_laporan(path_storage)')
+        .select('id, latitude, longitude, lokasi_nama, nama_pelapor, deskripsi, waktu_kejadian, status, alasan_penolakan, is_demo, foto_laporan(path_storage)')
         .eq('pelapor_id', sesiPengguna.user.id)
         .order('dibuat_pada', { ascending: false });
 
@@ -373,7 +404,7 @@ async function muatModerasiAdmin() {
     const wadah = el('daftar-moderasi');
     const { data, error } = await sb
         .from('laporan')
-        .select('id, latitude, longitude, deskripsi, waktu_kejadian, status, is_demo, foto_laporan(path_storage)')
+        .select('id, latitude, longitude, lokasi_nama, nama_pelapor, deskripsi, waktu_kejadian, status, is_demo, foto_laporan(path_storage)')
         .in('status', ['menunggu', 'terverifikasi'])
         .order('dibuat_pada', { ascending: false });
 
@@ -407,6 +438,12 @@ function bukaDetailLaporan(item) {
     }
 
     isi.append(buatEl('p', '', item.deskripsi));
+    if (item.nama_pelapor) {
+        isi.append(buatEl('p', 'meta', `Dilaporkan oleh: ${item.nama_pelapor}`));
+    }
+    if (item.lokasi_nama) {
+        isi.append(buatEl('p', 'meta', `Wilayah: ${item.lokasi_nama}`));
+    }
     isi.append(buatEl('p', 'meta', `Koordinat: ${item.latitude}, ${item.longitude}`));
     isi.append(buatEl('p', 'meta', `Waktu kejadian: ${formatWaktu(item.waktu_kejadian)}`));
     el('modal-detail').showModal();
@@ -465,13 +502,19 @@ function pasangEvent() {
             return;
         }
         el('galat-lapor').hidden = true;
+        const infoPelaporForm = el('info-pelapor-form');
+        if (infoPelaporForm && profilPengguna) {
+            infoPelaporForm.textContent = `Pelapor: ${profilPengguna.nama_tampilan}`;
+        }
         // Isi waktu bawaan sekarang dalam format input datetime-local
         const kini = new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
             .toISOString()
             .slice(0, 16);
         el('input-waktu').value = kini;
+        el('input-waktu').max = kini;
         el('modal-lapor').showModal();
         siapkanPetaPin();
+        perbaruiPin(koordinatPin.lat, koordinatPin.lon);
     });
 
     el('btn-riwayat').addEventListener('click', () => {
@@ -537,10 +580,23 @@ function pasangEvent() {
                 throw new Error('Pin lokasi harus berada di dalam wilayah Indonesia.');
             }
 
-            const waktuKejadian = new Date(el('input-waktu').value);
+            const [bagianTanggal, bagianJam] = (el('input-waktu').value || '').split('T');
+            if (!bagianTanggal || !bagianJam) {
+                throw new Error('Waktu kejadian wajib diisi.');
+            }
+            const [tahun, bulan, hari] = bagianTanggal.split('-').map(Number);
+            const [jam, menit] = bagianJam.split(':').map(Number);
+            const waktuKejadian = new Date(tahun, bulan - 1, hari, jam, menit);
+
             const selisihJam = (Date.now() - waktuKejadian.getTime()) / (1000 * 60 * 60);
-            if (Number.isNaN(waktuKejadian.getTime()) || selisihJam < -0.1 || selisihJam > 24) {
-                throw new Error('Waktu kejadian tidak boleh di masa depan dan maksimal 24 jam ke belakang.');
+            if (Number.isNaN(waktuKejadian.getTime())) {
+                throw new Error('Format waktu kejadian tidak valid.');
+            }
+            if (selisihJam < -0.1) {
+                throw new Error('Waktu kejadian tidak boleh di masa depan.');
+            }
+            if (selisihJam > 24) {
+                throw new Error('Waktu kejadian maksimal 24 jam ke belakang dari sekarang.');
             }
 
             const deskripsi = el('input-deskripsi').value.trim();
@@ -555,12 +611,16 @@ function pasangEvent() {
             }
 
             // 2. Simpan baris laporan dengan status 'menunggu'
+            const namaPelapor = (profilPengguna && profilPengguna.nama_tampilan) || 'Warga';
+
             const { data: laporanBaru, error: errLaporan } = await sb
                 .from('laporan')
                 .insert({
                     pelapor_id: sesiPengguna.user.id,
+                    nama_pelapor: namaPelapor,
                     latitude: koordinatPin.lat,
                     longitude: koordinatPin.lon,
+                    lokasi_nama: alamatPin || null,
                     deskripsi: deskripsi,
                     waktu_kejadian: waktuKejadian.toISOString(),
                     status: 'menunggu',

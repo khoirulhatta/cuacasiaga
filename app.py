@@ -42,6 +42,7 @@ app = Flask(__name__, static_folder="public", static_url_path="")
 cache_cuaca = TTLCache(ttl_detik=30 * 60)
 cache_hotspot = TTLCache(ttl_detik=45 * 60)
 cache_pencarian = TTLCache(ttl_detik=60 * 60)
+cache_reverse_geocode = TTLCache(ttl_detik=24 * 60 * 60)  # Simpan alamat wilayah selama 24 jam
 
 FOLDER_PROYEK = os.path.dirname(os.path.abspath(__file__))
 
@@ -239,6 +240,62 @@ def hotspots():
         "sumber": "NASA FIRMS (VIIRS)",
     })
 
+@app.get("/api/reverse-geocode")
+def reverse_geocode():
+    """Menerjemahkan koordinat (lat, lon) menjadi nama kecamatan, kota/kabupaten, dan provinsi."""
+    try:
+        lat, lon = om.validasi_koordinat(request.args.get("lat"), request.args.get("lon"))
+    except om.KoordinatTidakValid as e:
+        return jsonify({"error": str(e)}), 400
+
+    # Bulatkan 3 desimal (~110 meter) agar pergeseran pin kecil tetap mengenai cache wilayah yang sama
+    kunci_cache = (round(lat, 3), round(lon, 3))
+    tersimpan = cache_reverse_geocode.ambil(kunci_cache)
+    if tersimpan is not None:
+        return jsonify(tersimpan)
+
+    try:
+        r = requests.get(
+            "https://nominatim.openstreetmap.org/reverse",
+            params={
+                "format": "jsonv2",
+                "lat": lat,
+                "lon": lon,
+                "zoom": 14,
+                "accept-language": "id",
+            },
+            headers={"User-Agent": "WeatherGuard-RPL/1.0"},
+            timeout=10,
+        )
+        r.raise_for_status()
+        data = r.json()
+    except requests.RequestException:
+        return jsonify({"alamat": "Wilayah tidak teridentifikasi (gagal memuat alamat)"}), 200
+
+    addr = data.get("address") or {}
+    kecamatan = (
+        addr.get("city_district")
+        or addr.get("municipality")
+        or addr.get("suburb")
+        or addr.get("village")
+    )
+    kota = addr.get("city") or addr.get("county") or addr.get("town")
+    provinsi = addr.get("state")
+
+    bagian = []
+    for item in (kecamatan, kota, provinsi):
+        if item and item not in bagian:
+            bagian.append(item)
+
+    alamat = ", ".join(bagian) if bagian else (data.get("display_name") or "Wilayah Indonesia")
+    hasil = {
+        "kecamatan": kecamatan or "-",
+        "kota": kota or "-",
+        "provinsi": provinsi or "-",
+        "alamat": alamat,
+    }
+    cache_reverse_geocode.simpan(kunci_cache, hasil)
+    return jsonify(hasil)
 
 if __name__ == "__main__":
     app.run(debug=True)
