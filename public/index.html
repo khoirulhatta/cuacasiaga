@@ -861,35 +861,12 @@
 
                 <!-- ===== BARIS 5: PETA INTERAKTIF TITIK PANAS & LAPORAN WARGA ===== -->
                 <section id="peta" class="wg-card rounded-2xl border p-6 shadow-sm" aria-labelledby="judul-peta">
-                    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-3">
-                        <div>
-                            <h2 id="judul-peta" class="text-base font-bold wg-text">Peta Cuaca, Titik Panas &amp;
-                                Laporan
-                                Warga</h2>
-                            <p class="petunjuk text-xs wg-text-muted mt-0.5 mb-0">
-                                Klik titik mana saja pada peta untuk mengecek cuaca dan risiko karhutla di lokasi
-                                tersebut.
-                            </p>
-                        </div>
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-2">
+                        <h2 id="judul-peta" class="text-base font-bold wg-text">Peta Titik Panas &amp; Laporan Warga
+                        </h2>
 
-                        <!-- Kontrol Filter Waktu & Layer Peta -->
+                        <!-- Kontrol Filter Layer Peta (default keduanya aktif, data 24 jam terakhir) -->
                         <div class="flex flex-wrap items-center gap-2 text-xs font-medium wg-text-muted">
-                            <div role="group" aria-label="Filter waktu titik panas"
-                                class="inline-flex flex-wrap items-center gap-0.5 p-0.5 rounded-2xl sm:rounded-full wg-surface-subtle border wg-border">
-                                <button type="button" aria-pressed="false" data-peta-waktu="hari-ini"
-                                    class="peta-waktu-btn px-3 py-1 rounded-full text-xs font-medium whitespace-nowrap transition-all">Hari
-                                    Ini</button>
-                                <button type="button" aria-pressed="true" data-peta-waktu="24-jam"
-                                    class="peta-waktu-btn peta-waktu-aktif px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition-all">24
-                                    Jam Terakhir</button>
-                                <label
-                                    class="peta-tanggal-wrap inline-flex items-center px-2.5 py-0.5 rounded-full transition-all"
-                                    title="Pilih 1 tanggal tertentu (UTC)">
-                                    <input id="input-tanggal-peta" type="date"
-                                        aria-label="Pilih tanggal titik panas (UTC)"
-                                        class="peta-tanggal-input bg-transparent border-0 text-xs font-medium focus:outline-none cursor-pointer">
-                                </label>
-                            </div>
                             <label
                                 class="inline-flex items-center gap-1.5 cursor-pointer select-none px-2.5 py-1 rounded-full wg-surface-subtle border wg-border">
                                 <input id="toggle-layer-hotspot" type="checkbox" checked
@@ -907,13 +884,8 @@
                         </div>
                     </div>
 
-                    <div class="legenda-peta mb-2" aria-label="Keterangan simbol peta">
-                        <span><i class="titik-legenda hotspot-tinggi"></i> Titik panas</span>
-                        <span><i class="titik-legenda pin-laporan"></i> Laporan warga</span>
-                    </div>
-
                     <p id="status-hotspot" class="status text-xs wg-text-muted mb-2" role="status" aria-live="polite">
-                        Memuat data titik panas NASA FIRMS...
+                        Memuat data titik panas 24 jam terakhir (NASA FIRMS)...
                     </p>
                     <div id="peta-utama" class="peta-interaktif rounded-xl border wg-border overflow-hidden"
                         role="region" aria-label="Peta interaktif titik panas dan laporan warga"></div>

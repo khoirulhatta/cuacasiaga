@@ -396,7 +396,7 @@
             }
         }
 
-        async muatHotspotPeta(mode = this.filterPeta.mode, tanggal = this.filterPeta.tanggal) {
+        async muatHotspotPeta() {
             this.mapCtrl.siapkanPetaUtama((lat, lon) => {
                 if (typeof window.pilihLokasiDariPeta === 'function') {
                     window.pilihLokasiDariPeta(lat, lon);
@@ -405,13 +405,10 @@
             const statusEl = el('status-hotspot');
             if (!statusEl) return;
 
-            const nomor = ++this.permintaanHotspotTerakhir;
-            statusEl.textContent = 'Memuat data titik panas NASA FIRMS...';
+            statusEl.textContent = 'Memuat data titik panas 24 jam terakhir (NASA FIRMS)...';
 
             try {
-                const data = await this.api.getHotspots(mode, tanggal);
-                if (nomor !== this.permintaanHotspotTerakhir) return;
-
+                const data = await this.api.getHotspots('24-jam');
                 if (!data.aktif) {
                     this.mapCtrl.tampilkanHotspot([]);
                     statusEl.textContent = 'Lapisan titik panas belum aktif (API key NASA FIRMS belum diatur).';
@@ -419,8 +416,7 @@
                 }
                 if (!data.titik || data.titik.length === 0) {
                     this.mapCtrl.tampilkanHotspot([]);
-                    const ketRentang = data.rentang || '24 jam terakhir';
-                    statusEl.textContent = `Tidak terdeteksi titik panas di Indonesia untuk periode ${ketRentang} (Sumber: NASA FIRMS).`;
+                    statusEl.textContent = 'Tidak terdeteksi titik panas di Indonesia dalam 24 jam terakhir (Sumber: NASA FIRMS).';
                     return;
                 }
                 this.mapCtrl.tampilkanHotspot(data.titik);
@@ -428,11 +424,9 @@
                     hour: '2-digit',
                     minute: '2-digit',
                 });
-                const ketRentang = data.rentang || '24 jam terakhir';
                 const ketSumber = data.sumber || 'NASA FIRMS';
-                statusEl.textContent = `Ditemukan ${data.jumlah} titik panas di Indonesia (${ketRentang}). Diperbarui pukul ${jamAmbil}. Sumber: ${ketSumber}.`;
+                statusEl.textContent = `Ditemukan ${data.jumlah} titik panas di Indonesia (24 jam terakhir). Diperbarui pukul ${jamAmbil}. Sumber: ${ketSumber}.`;
             } catch (err) {
-                if (nomor !== this.permintaanHotspotTerakhir) return;
                 this.mapCtrl.tampilkanHotspot([]);
                 statusEl.textContent = err && err.message
                     ? err.message
