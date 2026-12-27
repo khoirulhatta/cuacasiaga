@@ -1,7 +1,8 @@
-"""Orkestrator layanan cuaca, kualitas udara, hotspot, dan kewaspadaan karhutla."""
+"""Orkestrator layanan cuaca, kualitas udara, titik panas, dan kewaspadaan karhutla."""
 from datetime import datetime, timezone
 
 from services.exceptions import FirmsBelumDikonfigurasi, GagalAmbilHotspot
+from services.nasa_firms import BATAS_NRT_HARI, normalisasi_mode, validasi_tanggal
 
 
 class WeatherService:
@@ -49,13 +50,58 @@ class WeatherService:
         self.cache_aqi.simpan(kunci, paket)
         return paket, False
 
-    def ambil_paket_hotspot(self):
-        paket = self.cache_hotspot.ambil("indonesia")
+    def ambil_paket_hotspot(self, mode="24-jam", tanggal=None):
+        mode_norm = normalisasi_mode(mode)
+        sekarang_utc = datetime.now(timezone.utc)
+        hari_ini_utc = sekarang_utc.strftime("%Y-%m-%d")
+
+        if mode_norm == "hari-ini":
+            kunci = ("indonesia", "hari-ini", hari_ini_utc)
+            ttl_khusus = None
+            label_rentang = f"Hari ini ({hari_ini_utc} UTC)"
+            tgl_hasil = hari_ini_utc
+            sumber = "NASA FIRMS (VIIRS NOAA-20, NOAA-21 & MODIS)"
+        elif mode_norm == "tanggal":
+            tgl_obj = validasi_tanggal(tanggal, sekarang_utc)
+            tgl_hasil = tgl_obj.strftime("%Y-%m-%d")
+            umur_hari = (sekarang_utc.date() - tgl_obj).days
+            kunci = ("indonesia", "tanggal", tgl_hasil)
+            ttl_khusus = 24 * 60 * 60 if tgl_obj < sekarang_utc.date() else None
+            label_rentang = f"Tanggal {tgl_hasil} (UTC)"
+            sumber = (
+                "NASA FIRMS (Arsip SP)"
+                if umur_hari > BATAS_NRT_HARI
+                else "NASA FIRMS (VIIRS NOAA-20, NOAA-21 & MODIS)"
+            )
+        else:
+            kunci = ("indonesia", "24-jam")
+            ttl_khusus = None
+            label_rentang = "24 jam terakhir"
+            tgl_hasil = None
+            sumber = "NASA FIRMS (VIIRS NOAA-20, NOAA-21 & MODIS)"
+
+        paket = self.cache_hotspot.ambil(kunci)
         if paket is not None:
             return paket, True
-        titik = self.firms_client.ambil_hotspot_indonesia()
-        paket = {"titik": titik, "diperbarui": self._stempel_waktu()}
-        self.cache_hotspot.simpan("indonesia", paket)
+
+        if mode_norm == "24-jam" and not tgl_hasil:
+            # Panggilan tanpa argumen menjaga kompatibilitas mock/test lama (mis. lambda: [])
+            titik = self.firms_client.ambil_hotspot_indonesia()
+        else:
+            titik = self.firms_client.ambil_hotspot_indonesia(mode=mode_norm, tanggal=tgl_hasil)
+
+        paket = {
+            "titik": titik,
+            "mode": mode_norm,
+            "tanggal": tgl_hasil,
+            "rentang": label_rentang,
+            "sumber": sumber,
+            "diperbarui": self._stempel_waktu(),
+        }
+        try:
+            self.cache_hotspot.simpan(kunci, paket, ttl_detik=ttl_khusus)
+        except TypeError:
+            self.cache_hotspot.simpan(kunci, paket)
         return paket, False
 
     def hitung_risiko_lokasi(self, lat, lon):

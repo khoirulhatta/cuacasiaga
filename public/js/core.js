@@ -76,8 +76,12 @@
             return this.ambilJSON(`/api/air-quality?lat=${lat}&lon=${lon}`);
         }
 
-        getHotspots() {
-            return this.ambilJSON('/api/hotspots');
+        getHotspots(mode = '24-jam', tanggal = '') {
+            const params = new URLSearchParams({ mode });
+            if (mode === 'tanggal' && tanggal) {
+                params.set('tanggal', tanggal);
+            }
+            return this.ambilJSON('/api/hotspots?' + params.toString());
         }
 
         reverseGeocode(lat, lon) {

@@ -48,7 +48,7 @@ FOLDER_PROYEK = os.path.dirname(os.path.abspath(__file__))
 # Cache terpusat per jenis data
 cache_cuaca = TTLCache(ttl_detik=30 * 60)
 cache_aqi = TTLCache(ttl_detik=30 * 60)
-cache_hotspot = TTLCache(ttl_detik=45 * 60)
+cache_hotspot = TTLCache(ttl_detik=15 * 60, batas_item=64)
 cache_pencarian = TTLCache(ttl_detik=60 * 60)
 cache_reverse_geocode = TTLCache(ttl_detik=24 * 60 * 60)
 
@@ -168,8 +168,12 @@ def buat_app(layanan_cuaca=None, layanan_lokasi=None):
 
     @aplikasi.get("/api/hotspots")
     def hotspots():
+        mode = request.args.get("mode", "24-jam")
+        tanggal = request.args.get("tanggal")
         try:
-            paket, dari_cache = ws.ambil_paket_hotspot()
+            paket, dari_cache = ws.ambil_paket_hotspot(mode=mode, tanggal=tanggal)
+        except ValueError as e:
+            return jsonify({"error": str(e)}), 400
         except FirmsBelumDikonfigurasi as e:
             return jsonify({
                 "aktif": False,
@@ -183,12 +187,14 @@ def buat_app(layanan_cuaca=None, layanan_lokasi=None):
         return jsonify({
             "aktif": True,
             "wilayah": "Indonesia",
-            "rentang": "24 jam terakhir",
+            "mode": paket.get("mode", "24-jam"),
+            "tanggal": paket.get("tanggal"),
+            "rentang": paket.get("rentang", "24 jam terakhir"),
             "jumlah": len(paket["titik"]),
             "titik": paket["titik"],
             "diperbarui": paket["diperbarui"],
             "dari_cache": dari_cache,
-            "sumber": "NASA FIRMS (VIIRS)",
+            "sumber": paket.get("sumber", "NASA FIRMS (VIIRS NOAA-20, NOAA-21 & MODIS)"),
         })
 
     @aplikasi.get("/api/reverse-geocode")

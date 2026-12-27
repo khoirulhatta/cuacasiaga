@@ -107,17 +107,18 @@
             if (!this.lapisanHotspot) return;
             this.lapisanHotspot.clearLayers();
             daftarTitik.forEach((titik) => {
-                const tinggi = titik.kepercayaan_kode === 'h';
                 const lingkaran = L.circleMarker([titik.lat, titik.lon], {
-                    radius: tinggi ? 7 : 5,
-                    color: tinggi ? '#7a1f1b' : '#9c4b00',
-                    fillColor: tinggi ? '#c92a2a' : '#e67700',
+                    radius: 6,
+                    color: '#7f1d1d',
+                    fillColor: '#dc2626',
                     fillOpacity: 0.85,
                     weight: 1.5,
                 });
                 const popup = GeoUtils.buatEl('div');
                 popup.append(
-                    GeoUtils.buatEl('strong', '', 'Titik Hotspot Satelit (NASA FIRMS)'),
+                    GeoUtils.buatEl('strong', '', 'Titik Panas Satelit (NASA FIRMS)'),
+                    GeoUtils.buatEl('br'),
+                    document.createTextNode(`Satelit: ${titik.satelit || '-'}`),
                     GeoUtils.buatEl('br'),
                     document.createTextNode(`Koordinat: ${titik.lat}, ${titik.lon}`),
                     GeoUtils.buatEl('br'),
@@ -175,6 +176,7 @@
         }
 
         async ambilSesiDanProfil() {
+            if (!this.supabase) return { session: null, profil: null };
             const { data: { session } } = await this.supabase.auth.getSession();
             if (!session) return { session: null, profil: null };
             const { data } = await this.supabase
@@ -186,14 +188,27 @@
         }
 
         masuk(email, password) {
+            if (!this.supabase) {
+                return Promise.resolve({
+                    data: null,
+                    error: { message: 'Library Supabase gagal dimuat.' },
+                });
+            }
             return this.supabase.auth.signInWithPassword({ email, password });
         }
 
         keluar() {
+            if (!this.supabase) return Promise.resolve({ error: null });
             return this.supabase.auth.signOut();
         }
 
         ambilLaporanPublik() {
+            if (!this.supabase) {
+                return Promise.resolve({
+                    data: [],
+                    error: { message: 'Library Supabase gagal dimuat.' },
+                });
+            }
             return this.supabase
                 .from('laporan')
                 .select('id, latitude, longitude, lokasi_nama, nama_pelapor, deskripsi, waktu_kejadian, status, is_demo, foto_laporan(path_storage)')
@@ -278,6 +293,8 @@
             this.timerGeocode = null;
             this.urlPratinjau = [];
             this.statusFilterMod = 'semua';
+            this.filterPeta = { mode: '24-jam', tanggal: '' };
+            this.permintaanHotspotTerakhir = 0;
         }
 
         ambilInisial(nama) {
@@ -351,7 +368,35 @@
             }, 350);
         }
 
-        async muatHotspotPeta() {
+        setAktifFilterPeta(mode, tanggal = '') {
+            this.filterPeta = { mode, tanggal };
+            document.querySelectorAll('.peta-waktu-btn').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const mode = btn.dataset.petaWaktu;
+                    this.setAktifFilterPeta(mode, '');
+                    this.muatHotspotPeta(mode, '');
+                    window.dispatchEvent(new CustomEvent('peta:filter-change', { detail: { mode, tanggal: '' } }));
+                });
+            });
+
+            const inputTanggalPeta = el('input-tanggal-peta');
+            if (inputTanggalPeta) {
+                inputTanggalPeta.max = new Date().toISOString().slice(0, 10);
+                inputTanggalPeta.addEventListener('change', () => {
+                    const tgl = inputTanggalPeta.value;
+                    if (tgl) {
+                        this.setAktifFilterPeta('tanggal', tgl);
+                        this.muatHotspotPeta('tanggal', tgl);
+                        window.dispatchEvent(new CustomEvent('peta:filter-change', { detail: { mode: 'tanggal', tanggal: tgl } }));
+                    } else {
+                        this.setAktifFilterPeta('24-jam', '');
+                        this.muatHotspotPeta('24-jam', '');
+                    }
+                });
+            }
+        }
+
+        async muatHotspotPeta(mode = this.filterPeta.mode, tanggal = this.filterPeta.tanggal) {
             this.mapCtrl.siapkanPetaUtama((lat, lon) => {
                 if (typeof window.pilihLokasiDariPeta === 'function') {
                     window.pilihLokasiDariPeta(lat, lon);
@@ -360,15 +405,22 @@
             const statusEl = el('status-hotspot');
             if (!statusEl) return;
 
+            const nomor = ++this.permintaanHotspotTerakhir;
+            statusEl.textContent = 'Memuat data titik panas NASA FIRMS...';
+
             try {
-                const data = await this.api.getHotspots();
+                const data = await this.api.getHotspots(mode, tanggal);
+                if (nomor !== this.permintaanHotspotTerakhir) return;
+
                 if (!data.aktif) {
-                    statusEl.textContent = 'Lapisan hotspot belum aktif (API key NASA FIRMS belum diatur).';
+                    this.mapCtrl.tampilkanHotspot([]);
+                    statusEl.textContent = 'Lapisan titik panas belum aktif (API key NASA FIRMS belum diatur).';
                     return;
                 }
                 if (!data.titik || data.titik.length === 0) {
                     this.mapCtrl.tampilkanHotspot([]);
-                    statusEl.textContent = 'Tidak terdeteksi titik hotspot di Indonesia dalam 24 jam terakhir (Sumber: NASA FIRMS).';
+                    const ketRentang = data.rentang || '24 jam terakhir';
+                    statusEl.textContent = `Tidak terdeteksi titik panas di Indonesia untuk periode ${ketRentang} (Sumber: NASA FIRMS).`;
                     return;
                 }
                 this.mapCtrl.tampilkanHotspot(data.titik);
@@ -376,9 +428,15 @@
                     hour: '2-digit',
                     minute: '2-digit',
                 });
-                statusEl.textContent = `Ditemukan ${data.jumlah} titik hotspot di Indonesia (24 jam terakhir). Diperbarui pukul ${jamAmbil}. Sumber: NASA FIRMS.`;
-            } catch {
-                statusEl.textContent = 'Data hotspot NASA FIRMS sementara tidak dapat dimuat.';
+                const ketRentang = data.rentang || '24 jam terakhir';
+                const ketSumber = data.sumber || 'NASA FIRMS';
+                statusEl.textContent = `Ditemukan ${data.jumlah} titik panas di Indonesia (${ketRentang}). Diperbarui pukul ${jamAmbil}. Sumber: ${ketSumber}.`;
+            } catch (err) {
+                if (nomor !== this.permintaanHotspotTerakhir) return;
+                this.mapCtrl.tampilkanHotspot([]);
+                statusEl.textContent = err && err.message
+                    ? err.message
+                    : 'Data titik panas NASA FIRMS sementara tidak dapat dimuat.';
             }
         }
 
@@ -876,7 +934,9 @@
         }
     }
 
-    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const supabaseClient = (window.supabase && typeof window.supabase.createClient === 'function')
+        ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+        : null;
     const app = new LaporanApp(
         new LaporanService(supabaseClient),
         new MapController(),
