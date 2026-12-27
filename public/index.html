@@ -3,386 +3,1376 @@
 
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>WeatherGuard | Cuaca dan kewaspadaan karhutla</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WeatherGuard Indonesia | Cuaca &amp; Kewaspadaan Karhutla</title>
     <meta name="description"
         content="Cuaca, prakiraan hujan, dan indikator kewaspadaan karhutla untuk seluruh wilayah Indonesia.">
 
-    <!-- Font dari Google Fonts. Kalau gagal dimuat, browser memakai font cadangan di style.css -->
+    <!-- Google Fonts: Plus Jakarta Sans -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link
-        href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Public+Sans:wght@400;500;600&display=swap"
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
+
+    <!-- Leaflet & Supabase -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer crossorigin=""></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+
+    <!-- Tailwind CSS v3 CDN -->
+    <script src="https://cdn.tailwindcss.com?plugins=forms"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            500: '#0ea5e9',
+                            600: '#0284c7',
+                            700: '#0369a1',
+                        },
+                    },
+                },
+            },
+        };
+    </script>
+
+    <!-- Gaya kustom, tema cuaca otomatis, komponen JS dinamis & modal -->
     <link rel="stylesheet" href="/css/style.css">
+
+    <!-- Skrip aplikasi OOP (urutan penting: core.js -> main.js -> laporan.js) -->
+    <script src="/js/core.js" defer></script>
     <script src="/js/main.js" defer></script>
     <script src="/js/laporan.js" defer></script>
 </head>
 
-<body>
+<body class="antialiased" data-weather-theme="pagi" data-time="pagi" data-weather="cerah" data-tone="light">
+    <!-- Lapisan partikel atmosfer otomatis (bintang / awan / hujan) -->
+    <div id="weather-atmosphere-layer" aria-hidden="true" class="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+    </div>
 
-    <!-- ===== 1. HEADER: nama situs, menu, tombol ===== -->
-    <header class="situs-header">
-        <div class="bungkus header-isi">
-            <a class="merek" href="#beranda">WeatherGuard</a>
-            <nav aria-label="Menu utama">
-                <ul class="menu">
-                    <li><a href="#beranda">Beranda</a></li>
-                    <li><a href="#prakiraan">Prakiraan</a></li>
-                    <li><a href="#peta">Peta</a></li>
-                    <li><a href="#kewaspadaan">Kewaspadaan karhutla</a></li>
-                    <li><a href="#sumber">Tentang</a></li>
-                </ul>
-            </nav>
-            <div class="aksi-header">
-                <span id="info-pengguna" class="info-pengguna" hidden></span>
-                <button type="button" id="btn-buka-lapor" class="tombol tombol-utama">Lapor kebakaran</button>
-                <button type="button" id="btn-buka-masuk" class="tombol">Masuk</button>
-                <button type="button" id="btn-riwayat" class="tombol" hidden>Riwayat saya</button>
-                <button type="button" id="btn-moderasi" class="tombol tombol-admin" hidden>Moderasi</button>
-                <button type="button" id="btn-keluar" class="tombol" hidden>Keluar</button>
+    <!-- Kerangka Aplikasi -->
+    <div class="relative z-10 min-h-screen flex flex-col lg:flex-row">
+        <!-- Backdrop Sidebar Mobile -->
+        <div id="sidebar-backdrop" aria-hidden="true"
+            class="fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-sm hidden lg:hidden"></div>
+
+        <!-- ===== 1. SIDEBAR NAVIGASI & AKUN ===== -->
+        <aside id="main-sidebar"
+            class="wg-surface fixed inset-y-0 left-0 z-50 w-72 sm:w-64 transform -translate-x-full transition-transform duration-300 ease-in-out lg:translate-x-0 lg:sticky lg:top-0 lg:h-screen shrink-0 border-r flex flex-col justify-between">
+            <div class="p-5 overflow-y-auto">
+                <!-- Brand -->
+                <div class="flex items-center gap-2.5 mb-7 px-1">
+                    <div
+                        class="w-9 h-9 rounded-xl bg-sky-600 text-white flex items-center justify-center shadow-sm shrink-0">
+                        <svg aria-hidden="true" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2"
+                            viewBox="0 0 24 24">
+                            <path d="M12 3l7 3v5c0 4.97-3.05 9.15-7 10.5C8.05 20.15 5 15.97 5 11V6l7-3z"
+                                stroke-linecap="round" stroke-linejoin="round" />
+                            <path d="M9.5 13.5a2.5 2.5 0 014.9-.7 2 2 0 01-.4 3.95H9.5a2 2 0 010-3.25z"
+                                stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                    </div>
+                    <div class="min-w-0">
+                        <a href="#beranda"
+                            class="wg-text text-lg font-bold tracking-tight block leading-none no-underline">WeatherGuard</a>
+                        <span class="wg-text-soft text-[11px] font-medium block mt-0.5">Indonesia</span>
+                    </div>
+                    <button id="close-sidebar-btn" type="button" aria-label="Tutup menu"
+                        class="lg:hidden ml-auto p-1.5 rounded-lg wg-text-soft hover:bg-slate-100 transition-colors">
+                        <svg aria-hidden="true" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2"
+                            viewBox="0 0 24 24">
+                            <path d="M6 18L18 6M6 6l12 12" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- Navigasi Utama -->
+                <nav aria-label="Navigasi Utama" class="space-y-1">
+                    <p class="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider wg-text-soft">Pemantauan</p>
+                    <a class="nav-item nav-aktif" href="#prediksi-cuaca">
+                        <svg aria-hidden="true" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor"
+                            stroke-width="2" viewBox="0 0 24 24">
+                            <path
+                                d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"
+                                stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                        <span>Prediksi Cuaca</span>
+                    </a>
+                    <a class="nav-item" href="#risiko-kebakaran">
+                        <svg aria-hidden="true" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor"
+                            stroke-width="2" viewBox="0 0 24 24">
+                            <path
+                                d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z"
+                                stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                        <span>Risiko Kebakaran</span>
+                    </a>
+                    <a class="nav-item" href="#parameter-lengkap">
+                        <svg aria-hidden="true" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor"
+                            stroke-width="2" viewBox="0 0 24 24">
+                            <path d="M4 19h16M7 16V9m5 7V5m5 11v-4" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                        <span>Parameter Lengkap</span>
+                    </a>
+                    <a class="nav-item" href="#peta">
+                        <svg aria-hidden="true" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor"
+                            stroke-width="2" viewBox="0 0 24 24">
+                            <path
+                                d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"
+                                stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                        <span>Peta Cuaca</span>
+                    </a>
+                    <a class="nav-item" href="#laporan">
+                        <svg aria-hidden="true" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor"
+                            stroke-width="2" viewBox="0 0 24 24">
+                            <path
+                                d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z"
+                                stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                        <span>Laporan Warga</span>
+                    </a>
+
+                    <!-- Aksi khusus pengguna terdaftar & admin (ditampilkan otomatis oleh laporan.js) -->
+                    <div id="nav-grup-akun" class="pt-4 space-y-1">
+                        <p class="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider wg-text-soft">Akun &amp;
+                            Kelola</p>
+                        <button id="btn-riwayat" type="button" class="nav-item w-full text-left" hidden>
+                            <svg aria-hidden="true" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor"
+                                stroke-width="2" viewBox="0 0 24 24">
+                                <path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" stroke-linecap="round"
+                                    stroke-linejoin="round" />
+                            </svg>
+                            <span>Riwayat Saya</span>
+                        </button>
+                        <button id="btn-moderasi" type="button" class="nav-item w-full text-left justify-between"
+                            hidden>
+                            <span class="flex items-center gap-3">
+                                <svg aria-hidden="true" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor"
+                                    stroke-width="2" viewBox="0 0 24 24">
+                                    <path
+                                        d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"
+                                        stroke-linecap="round" stroke-linejoin="round" />
+                                </svg>
+                                <span>Moderasi Admin</span>
+                            </span>
+                            <span id="badge-moderasi" hidden
+                                class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-bold bg-amber-500 text-white tabular-nums">0</span>
+                        </button>
+                    </div>
+                </nav>
+            </div>
+
+            <!-- Footer Sidebar: Kartu Tamu (Pengunjung) / Kartu Profil Inisial (Pelapor & Admin) -->
+            <div id="profile-menu-container" class="relative p-4 border-t wg-border wg-surface-subtle">
+                <!-- Disimpan tersembunyi untuk ditulis oleh laporan.js, lalu disinkronkan ke kartu profil -->
+                <span id="info-pengguna" class="sr-only" hidden></span>
+
+                <!-- Tampilan Pengunjung (Belum Masuk) -->
+                <div id="kartu-tamu" class="rounded-2xl wg-card border p-3.5 shadow-sm space-y-2.5">
+                    <p class="text-[11px] wg-text-muted leading-relaxed">
+                        Masuk untuk melaporkan kebakaran dan memantau riwayat laporan Anda.
+                    </p>
+                    <button id="btn-buka-masuk" type="button"
+                        class="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold shadow-sm transition-colors">
+                        <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2"
+                            viewBox="0 0 24 24">
+                            <path
+                                d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1"
+                                stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                        <span>Masuk</span>
+                    </button>
+                </div>
+
+                <!-- Popover Akun (Muncul saat kartu profil diklik) -->
+                <div id="profile-popover" role="dialog" aria-label="Menu Akun" hidden
+                    class="wg-card border absolute bottom-full left-4 right-4 mb-2 rounded-2xl p-3.5 shadow-xl z-40">
+                    <div class="pb-2.5 border-b wg-border">
+                        <p id="popover-nama" class="text-xs font-bold wg-text truncate">-</p>
+                        <p id="popover-peran" class="text-[11px] wg-text-muted mt-0.5">-</p>
+                    </div>
+                    <div class="mt-2.5 space-y-1.5">
+                        <button id="btn-keluar" type="button" hidden
+                            class="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border wg-border wg-surface-subtle hover:border-red-400 hover:text-red-600 text-xs font-semibold wg-text transition-colors">
+                            <svg aria-hidden="true" class="w-3.5 h-3.5" fill="none" stroke="currentColor"
+                                stroke-width="2" viewBox="0 0 24 24">
+                                <path
+                                    d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"
+                                    stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
+                            <span>Keluar</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Kartu Profil Ringkas (Avatar Inisial ala Akun Google) -->
+                <button id="profile-trigger" type="button" aria-haspopup="true" aria-expanded="false" hidden
+                    class="wg-card border w-full flex items-center gap-3 p-2.5 rounded-2xl hover:border-sky-400 shadow-sm transition-all text-left">
+                    <div class="relative shrink-0">
+                        <div id="avatar-inisial"
+                            class="w-9 h-9 rounded-full bg-sky-600 text-white font-bold flex items-center justify-center text-xs tracking-wide select-none">
+                            WG
+                        </div>
+                        <span
+                            class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white"
+                            title="Aktif"></span>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <p id="profil-nama" class="text-xs font-bold wg-text truncate">Pengguna</p>
+                        <p id="profil-peran" class="text-[11px] wg-text-muted truncate">Pelapor</p>
+                    </div>
+                    <svg aria-hidden="true" class="w-4 h-4 wg-text-soft shrink-0" fill="none" stroke="currentColor"
+                        stroke-width="2" viewBox="0 0 24 24">
+                        <path d="M8 9l4-4 4 4m0 6l-4 4-4-4" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                </button>
+            </div>
+        </aside>
+
+        <!-- ===== KONTEN UTAMA ===== -->
+        <div class="flex-1 flex flex-col min-w-0">
+            <!-- Header Atas (Sticky, tanpa bilah simulasi manual) -->
+            <header class="wg-surface sticky top-0 z-20 border-b backdrop-blur-md px-4 sm:px-6 lg:px-8 py-3">
+                <div class="max-w-7xl mx-auto flex flex-col md:flex-row items-stretch md:items-center gap-2.5">
+                    <div class="flex items-center gap-2.5 flex-1 min-w-0">
+                        <!-- Tombol Menu Mobile -->
+                        <button id="open-sidebar-btn" type="button" aria-controls="main-sidebar" aria-expanded="false"
+                            aria-label="Buka menu navigasi"
+                            class="lg:hidden p-2 rounded-xl border wg-border wg-card wg-text shadow-sm shrink-0">
+                            <svg aria-hidden="true" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2"
+                                viewBox="0 0 24 24">
+                                <path d="M4 6h16M4 12h16M4 18h16" stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
+                        </button>
+
+                        <!-- Pencarian Kota / Kecamatan se-Indonesia -->
+                        <div class="kotak-cari-lokasi relative flex-1 min-w-0">
+                            <label for="cari-lokasi" class="sr-only">Cari kota atau kecamatan di Indonesia</label>
+                            <span
+                                class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none wg-text-soft">
+                                <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor"
+                                    stroke-width="2" viewBox="0 0 24 24">
+                                    <path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" stroke-linecap="round"
+                                        stroke-linejoin="round" />
+                                </svg>
+                            </span>
+                            <input id="cari-lokasi" type="search" autocomplete="off"
+                                placeholder="Cari kota / kecamatan di Indonesia..."
+                                class="wg-input w-full pl-10 pr-4 py-2 rounded-full text-sm transition-all">
+                            <ul id="hasil-cari-lokasi" class="daftar-saran-lokasi" hidden></ul>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2 shrink-0">
+                        <!-- Dropdown Provinsi Cepat -->
+                        <div class="flex-1 md:flex-none min-w-0">
+                            <label for="pilih-lokasi" class="sr-only">Pilih provinsi</label>
+                            <select id="pilih-lokasi" name="lokasi"
+                                class="wg-input w-full md:w-56 py-2 pl-3.5 pr-8 rounded-full text-sm font-medium truncate cursor-pointer">
+                                <option value="0" selected>Kalimantan Tengah</option>
+                            </select>
+                        </div>
+
+                        <!-- Tombol GPS Perangkat -->
+                        <button id="btn-lokasi-gps" type="button"
+                            class="wg-card border inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full hover:border-sky-400 text-sm font-semibold wg-text shadow-sm transition-all whitespace-nowrap shrink-0">
+                            <svg aria-hidden="true" class="w-4 h-4 text-sky-600 shrink-0" fill="none"
+                                stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path d="M12 2v3m0 14v3M2 12h3m14 0h3m-5.5 0a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0z"
+                                    stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
+                            <span class="hidden sm:inline">Lokasi Saya</span>
+                        </button>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Konten Dashboard -->
+            <main id="beranda" class="flex-1 px-4 sm:px-6 lg:px-8 py-5 max-w-7xl w-full mx-auto space-y-6">
+                <!-- Bar Status Data Ringkas -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <p class="catatan-data inline-flex items-center gap-2 text-xs rounded-full px-3.5 py-1.5 border m-0"
+                        role="note">
+                        <span class="w-2 h-2 rounded-full bg-amber-500 shrink-0" id="catatan-dot"></span>
+                        <span>
+                            <strong id="catatan-judul">Data contoh.</strong>
+                            <span id="catatan-isi">Menghubungkan ke sumber data cuaca Open-Meteo...</span>
+                        </span>
+                    </p>
+                    <p id="status" class="status text-xs wg-text-muted m-0" role="status" aria-live="polite"></p>
+                </div>
+
+                <!-- ===== BARIS 1: CUACA SAAT INI & CITRA RADAR LOKAL (1 PROVINSI) ===== -->
+                <section id="prediksi-cuaca" class="grid grid-cols-1 lg:grid-cols-12 gap-6"
+                    aria-labelledby="judul-cuaca">
+                    <!-- Kartu Cuaca Saat Ini (5 kolom) -->
+                    <article id="current-weather-card"
+                        class="cuaca lg:col-span-5 wg-card rounded-2xl border p-6 shadow-sm flex flex-col justify-between">
+                        <div>
+                            <div class="flex flex-wrap items-center justify-between gap-2 mb-5">
+                                <h1 id="judul-cuaca"
+                                    class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full wg-surface-subtle border wg-border text-xs font-semibold wg-text">
+                                    <svg aria-hidden="true" class="w-3.5 h-3.5 text-sky-600 shrink-0"
+                                        fill="currentColor" viewBox="0 0 20 20">
+                                        <path fill-rule="evenodd" clip-rule="evenodd"
+                                            d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" />
+                                    </svg>
+                                    <span data-lokasi>Palangka Raya, Kalimantan Tengah</span>
+                                </h1>
+                                <span id="badge-suasana"
+                                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold wg-badge-sky">
+                                    Pagi &bull; Otomatis
+                                </span>
+                            </div>
+
+                            <div class="flex items-center justify-between gap-4 my-2">
+                                <div>
+                                    <p class="suhu flex items-start m-0 leading-none">
+                                        <span id="suhu"
+                                            class="angka-suhu text-6xl font-extrabold tracking-tight tabular-nums wg-text">33</span>
+                                        <span class="satuan-suhu text-2xl font-bold wg-text-muted mt-1">&deg;C</span>
+                                    </p>
+                                    <p id="kondisi" class="kondisi text-base font-semibold wg-text-muted mt-2 mb-0">
+                                        Cerah berawan
+                                    </p>
+                                </div>
+                                <!-- Ikon cuaca otomatis diperbarui berdasarkan teks #kondisi & waktu lokasi -->
+                                <div id="ikon-cuaca" aria-hidden="true"
+                                    class="w-24 h-24 flex items-center justify-center shrink-0">
+                                    <svg class="w-20 h-20" fill="none" viewBox="0 0 64 64">
+                                        <circle cx="38" cy="24" fill="#FBBF24" r="10" />
+                                        <path
+                                            d="M38 8v4M38 36v4M22 24h4M50 24h4M26.7 12.7l2.8 2.8M46.5 32.5l2.8 2.8M49.3 12.7l-2.8 2.8M29.5 32.5l-2.8 2.8"
+                                            stroke="#FBBF24" stroke-linecap="round" stroke-width="2.5" />
+                                        <path d="M20 44h24a8 8 0 001.2-15.9A11 11 0 0023.7 26a9 9 0 00-3.7 18z"
+                                            fill="#E2E8F0" stroke="#CBD5E1" stroke-width="1.5" />
+                                    </svg>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mt-6 pt-4 border-t wg-border">
+                            <dl class="rincian grid grid-cols-2 sm:grid-cols-4 gap-3 m-0">
+                                <div>
+                                    <dt class="text-[11px] font-medium wg-text-soft">Kelembapan</dt>
+                                    <dd id="kelembapan" class="text-sm font-bold wg-text tabular-nums m-0 mt-0.5">62%
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt class="text-[11px] font-medium wg-text-soft">Angin</dt>
+                                    <dd id="angin" class="text-sm font-bold wg-text tabular-nums m-0 mt-0.5">12 km/jam
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt class="text-[11px] font-medium wg-text-soft">Curah hujan</dt>
+                                    <dd id="curah" class="text-sm font-bold wg-text tabular-nums m-0 mt-0.5">0 mm</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-[11px] font-medium wg-text-soft">Peluang hujan</dt>
+                                    <dd id="peluang" class="text-sm font-bold text-sky-600 tabular-nums m-0 mt-0.5">10%
+                                    </dd>
+                                </div>
+                            </dl>
+
+                            <p id="meta-cuaca" class="meta text-[11px] wg-text-soft mt-4 leading-relaxed mb-0">
+                                Diperbarui: memuat... Sumber: Open-Meteo.
+                            </p>
+
+                            <div id="pesan-kesalahan" class="pesan-kesalahan mt-3" role="alert" hidden>
+                                <span id="teks-kesalahan">Data cuaca belum bisa dimuat. Periksa koneksi internet lalu
+                                    coba lagi.</span>
+                                <button id="coba-lagi" type="button" class="tombol-kecil">Coba lagi</button>
+                            </div>
+                        </div>
+                    </article>
+
+                    <!-- Kartu Citra Radar Lokal — Sorotan 1 Provinsi + Toggle Corner (7 kolom) -->
+                    <article class="lg:col-span-7 wg-card rounded-2xl border p-6 shadow-sm flex flex-col">
+                        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                            <div>
+                                <h2 class="text-base font-bold wg-text">Citra Radar Lokal</h2>
+                                <p class="text-xs wg-text-muted mt-0.5">
+                                    Fokus 1 provinsi: <span id="radar-provinsi-label"
+                                        class="font-semibold wg-text">Menyesuaikan koordinat aktif</span>
+                                </p>
+                            </div>
+                            <!-- Toggle Radar Hujan / Satelit di pojok kartu -->
+                            <div role="group" aria-label="Pilih lapisan citra radar"
+                                class="inline-flex items-center p-1 rounded-full wg-surface-subtle border wg-border">
+                                <button id="btn-radar-hujan" type="button" aria-pressed="true" data-radar-mode="radar"
+                                    class="radar-toggle-btn radar-toggle-aktif px-3 py-1 rounded-full text-xs font-semibold transition-all">
+                                    Radar Hujan
+                                </button>
+                                <button id="btn-radar-satelit" type="button" aria-pressed="false"
+                                    data-radar-mode="satelit"
+                                    class="radar-toggle-btn px-3 py-1 rounded-full text-xs font-medium transition-all">
+                                    Satelit
+                                </button>
+                            </div>
+                        </div>
+
+                        <div id="peta-radar"
+                            class="peta-radar relative flex-1 min-h-[260px] rounded-2xl border wg-border overflow-hidden">
+                            <div id="peta-radar-mini" class="peta-radar-mini w-full h-full"
+                                aria-label="Peta citra radar hujan dan satelit lokasi terpilih"></div>
+                            <span id="radar-mode-judul" class="radar-chip pointer-events-none">
+                                Radar Hujan &bull; RainViewer
+                            </span>
+
+                            <!-- Kontrol Play/Pause & timeline animasi radar 2 jam terakhir -->
+                            <div id="radar-anim-controls" class="radar-anim-controls" hidden>
+                                <button id="btn-radar-play" type="button" class="radar-play-btn"
+                                    aria-label="Putar animasi radar hujan" aria-pressed="false" title="Putar animasi">
+                                    <svg id="icon-radar-play" class="w-3.5 h-3.5" viewBox="0 0 24 24"
+                                        fill="currentColor" aria-hidden="true">
+                                        <path d="M8 5.5v13l11-6.5L8 5.5z" />
+                                    </svg>
+                                    <svg id="icon-radar-pause" class="w-3.5 h-3.5 hidden" viewBox="0 0 24 24"
+                                        fill="currentColor" aria-hidden="true">
+                                        <path d="M7 5h3.5v14H7V5zm6.5 0H17v14h-3.5V5z" />
+                                    </svg>
+                                </button>
+                                <input id="radar-frame-slider" type="range" min="0" max="0" value="0" step="1"
+                                    class="radar-frame-slider" aria-label="Pilih waktu citra radar 2 jam terakhir">
+                                <span id="radar-frame-waktu" class="radar-frame-waktu tabular-nums">--.--</span>
+                            </div>
+                        </div>
+
+                        <p id="status-radar" class="text-[11px] wg-text-soft mt-3 mb-0">
+                            Toggle aktif: Radar Hujan &bull; Cakupan otomatis mengikuti provinsi titik koordinat yang
+                            dipilih.
+                        </p>
+                    </article>
+                </section>
+
+                <!-- ===== BARIS 2: PRAKIRAAN CUACA PER JAM (KURVA SUHU + PELUANG HUJAN) ===== -->
+                <section id="prakiraan" class="prakiraan wg-card rounded-2xl border p-5 sm:p-6 shadow-sm"
+                    aria-labelledby="judul-jam">
+                    <div class="flex items-start justify-between gap-4 pb-3.5 border-b wg-border">
+                        <div class="min-w-0">
+                            <h2 id="judul-jam" class="sr-only">Prakiraan Cuaca per Jam</h2>
+                            <p id="ringkasan-jam" class="text-sm sm:text-base font-bold wg-text leading-snug m-0">
+                                Cerah berawan. Tinggi 34&deg;C &amp; rendah 25&deg;C
+                            </p>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button id="btn-jam-kiri" type="button" aria-label="Geser ke kiri"
+                                class="w-8 h-8 rounded-full border wg-border wg-card hover:border-sky-400 wg-text flex items-center justify-center shadow-sm transition-colors">
+                                <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor"
+                                    stroke-width="2" viewBox="0 0 24 24">
+                                    <path d="M15 19l-7-7 7-7" stroke-linecap="round" stroke-linejoin="round" />
+                                </svg>
+                            </button>
+                            <button id="btn-jam-kanan" type="button" aria-label="Geser ke kanan"
+                                class="w-8 h-8 rounded-full border wg-border wg-card hover:border-sky-400 wg-text flex items-center justify-center shadow-sm transition-colors">
+                                <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor"
+                                    stroke-width="2" viewBox="0 0 24 24">
+                                    <path d="M9 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round" />
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Container sumber data yang tetap diisi oleh main.js (tidak terlihat secara visual) -->
+                    <ol id="daftar-jam" class="sr-only" aria-hidden="true">
+                        <li><span class="j-waktu">Sekarang</span><span class="j-suhu">30&deg;</span><span class="hujan"
+                                style="--p: 11"></span><span class="j-hujan">11%</span></li>
+                        <li><span class="j-waktu">10:00</span><span class="j-suhu">31&deg;</span><span class="hujan"
+                                style="--p: 19"></span><span class="j-hujan">19%</span></li>
+                        <li><span class="j-waktu">11:00</span><span class="j-suhu">31&deg;</span><span class="hujan"
+                                style="--p: 20"></span><span class="j-hujan">20%</span></li>
+                        <li><span class="j-waktu">12:00</span><span class="j-suhu">32&deg;</span><span class="hujan"
+                                style="--p: 19"></span><span class="j-hujan">19%</span></li>
+                        <li><span class="j-waktu">13:00</span><span class="j-suhu">32&deg;</span><span class="hujan"
+                                style="--p: 16"></span><span class="j-hujan">16%</span></li>
+                        <li><span class="j-waktu">14:00</span><span class="j-suhu">31&deg;</span><span class="hujan"
+                                style="--p: 16"></span><span class="j-hujan">16%</span></li>
+                        <li><span class="j-waktu">15:00</span><span class="j-suhu">30&deg;</span><span class="hujan"
+                                style="--p: 25"></span><span class="j-hujan">25%</span></li>
+                        <li><span class="j-waktu">16:00</span><span class="j-suhu">29&deg;</span><span class="hujan"
+                                style="--p: 35"></span><span class="j-hujan">35%</span></li>
+                    </ol>
+
+                    <!-- Tampilan kurva suhu horizontal yang digambar otomatis oleh JS -->
+                    <div id="hourly-scroll-track" class="overflow-x-auto pt-4 pb-2" tabindex="0"
+                        aria-label="Prakiraan cuaca per jam, dapat digeser ke samping">
+                        <div id="hourly-curve-stage" class="relative"></div>
+                    </div>
+
+                    <div class="flex justify-end pt-1">
+                        <a href="#risiko-kebakaran"
+                            class="inline-flex items-center gap-1 text-xs font-semibold wg-text-muted hover:text-sky-600 transition-colors no-underline">
+                            <span>Prakiraan 7 hari</span>
+                            <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2"
+                                viewBox="0 0 24 24">
+                                <path d="M9 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
+                        </a>
+                    </div>
+                </section>
+
+                <!-- ===== BARIS 3: PRAKIRAAN 7 HARI & RISIKO KEBAKARAN ===== -->
+                <section id="risiko-kebakaran" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <!-- Prakiraan 7 Hari (6 kolom) -->
+                    <article class="lg:col-span-6 wg-card rounded-2xl border p-6 shadow-sm flex flex-col">
+                        <div class="flex items-center justify-between gap-3 mb-3">
+                            <h2 id="judul-hari" class="text-base font-bold wg-text">Prediksi 7 Hari Kedepan</h2>
+                            <span class="text-[11px] font-medium wg-text-soft">Klik hari untuk detail</span>
+                        </div>
+                        <ul id="daftar-hari" class="hari-accordion flex-1"></ul>
+                    </article>
+
+                    <!-- Risiko Kebakaran (6 kolom) -->
+                    <section id="kewaspadaan" aria-labelledby="judul-waspada"
+                        class="waspada lg:col-span-6 wg-card rounded-2xl border p-6 shadow-sm flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-start justify-between gap-4 mb-3">
+                                <div>
+                                    <h2 id="judul-waspada" class="text-base font-bold wg-text">Risiko Kebakaran</h2>
+                                    <p id="skor-teks" class="skor-teks text-xs wg-text-muted mt-0.5 mb-0 tabular-nums">
+                                        Skor 10 dari 15 poin (67%)
+                                    </p>
+                                </div>
+                                <p id="kategori" data-tingkat="tinggi"
+                                    class="kategori m-0 inline-flex items-center px-3 py-1 rounded-full text-xs font-bold">
+                                    Tinggi
+                                </p>
+                            </div>
+
+                            <p id="tanda-contoh-waspada" class="tanda-contoh mb-3">CONTOH: belum dihitung dari data
+                                nyata</p>
+                            <p id="kesalahan-waspada" class="pesan-kesalahan mb-3" role="alert" hidden></p>
+
+                            <!-- Skala kewaspadaan: penanda digeser oleh main.js via variabel --skor (0..100) -->
+                            <div id="skala" class="skala" style="--skor: 67" role="img"
+                                aria-label="Skala kewaspadaan: skor 67 persen, kategori Tinggi">
+                                <span class="penanda" aria-hidden="true"></span>
+                                <ul class="segmen" aria-hidden="true">
+                                    <li class="s-rendah">Rendah</li>
+                                    <li class="s-sedang">Sedang</li>
+                                    <li class="s-tinggi">Tinggi</li>
+                                    <li class="s-sangat">Sangat tinggi</li>
+                                </ul>
+                            </div>
+
+                            <!-- Tabel Faktor Penyusun Skor -->
+                            <div class="overflow-x-auto border wg-border rounded-xl mt-4">
+                                <table class="faktor">
+                                    <caption class="sr-only">Faktor penyusun skor risiko kebakaran</caption>
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Faktor</th>
+                                            <th scope="col">Kondisi</th>
+                                            <th scope="col">Poin</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="badan-faktor">
+                                        <tr>
+                                            <th scope="row">Hari kering berturut-turut</th>
+                                            <td>6 hari</td>
+                                            <td>2 dari 3</td>
+                                        </tr>
+                                        <tr>
+                                            <th scope="row">Total hujan 7 hari</th>
+                                            <td>3 mm</td>
+                                            <td>3 dari 3</td>
+                                        </tr>
+                                        <tr>
+                                            <th scope="row">Suhu maksimum</th>
+                                            <td>34 &deg;C</td>
+                                            <td>2 dari 3</td>
+                                        </tr>
+                                        <tr>
+                                            <th scope="row">Kelembapan</th>
+                                            <td>62%</td>
+                                            <td>2 dari 3</td>
+                                        </tr>
+                                        <tr>
+                                            <th scope="row">Kecepatan angin</th>
+                                            <td>12 km/jam</td>
+                                            <td>1 dari 3</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <p id="catatan-waspada" class="meta text-[11px] wg-text-soft mt-3 italic mb-0">
+                                Skor dihitung tanpa data hotspot. Hasil ini indikatif dan bukan peringatan resmi.
+                            </p>
+                        </div>
+
+                        <!-- Tombol Pembuka Modal Metodologi & Simulator -->
+                        <div class="mt-4">
+                            <button id="btn-buka-simulasi" type="button" aria-controls="fire-risk-modal"
+                                aria-haspopup="dialog"
+                                class="wg-surface-subtle border wg-border hover:border-sky-400 w-full flex items-center justify-between gap-2 rounded-xl p-3.5 text-xs font-semibold wg-text transition-colors text-left">
+                                <span class="flex items-center gap-2">
+                                    <svg aria-hidden="true" class="w-4 h-4 text-sky-600 shrink-0" fill="none"
+                                        stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                                            stroke-linecap="round" stroke-linejoin="round" />
+                                    </svg>
+                                    <span>Bagaimana skor dihitung</span>
+                                </span>
+                                <span class="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-600">
+                                    <span>Buka Simulasi</span>
+                                    <svg aria-hidden="true" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor"
+                                        stroke-width="2" viewBox="0 0 24 24">
+                                        <path d="M9 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round" />
+                                    </svg>
+                                </span>
+                            </button>
+                        </div>
+                    </section>
+                </section>
+
+                <!-- ===== BARIS 4: 6 PARAMETER METEOROLOGI LENGKAP (SIAP API OPEN-METEO) ===== -->
+                <section id="parameter-lengkap" class="space-y-3" aria-labelledby="judul-parameter">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h2 id="judul-parameter" class="text-base font-bold wg-text">Parameter Meteorologi Lengkap</h2>
+                        <span id="badge-parameter"
+                            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold wg-badge-amber">
+                            Data contoh &bull; Siap dihubungkan ke Open-Meteo &amp; Air Quality API
+                        </span>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                        <!-- 1. Indeks UV -->
+                        <article
+                            class="wg-card rounded-2xl border p-5 shadow-sm flex flex-col justify-between min-h-[240px]">
+                            <h3 class="text-sm font-bold wg-text flex items-center gap-2">
+                                <svg aria-hidden="true" class="w-4 h-4 text-sky-600 shrink-0" fill="none"
+                                    stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <circle cx="12" cy="12" r="4" />
+                                    <path
+                                        d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"
+                                        stroke-linecap="round" stroke-linejoin="round" />
+                                </svg>
+                                <span>Indeks UV</span>
+                            </h3>
+                            <div class="my-auto py-4">
+                                <p id="param-uv-nilai" class="text-4xl font-extrabold wg-text tabular-nums m-0">4</p>
+                                <span id="param-uv-status"
+                                    class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold wg-badge-emerald mt-2">Sedang</span>
+                            </div>
+                            <div>
+                                <div
+                                    class="h-2.5 w-full rounded-full bg-gradient-to-r from-emerald-500 via-amber-400 to-red-500 relative">
+                                    <span id="param-uv-titik"
+                                        class="absolute top-1/2 -translate-y-1/2 left-[35%] w-3.5 h-3.5 rounded-full bg-white border-2 border-slate-800 shadow"></span>
+                                </div>
+                                <div class="flex justify-between text-[10px] wg-text-soft mt-1.5 tabular-nums">
+                                    <span>0</span><span>5</span><span>11+</span>
+                                </div>
+                            </div>
+                        </article>
+
+                        <!-- 2. Kelembapan dan Titik Embun -->
+                        <article
+                            class="wg-card rounded-2xl border p-5 shadow-sm flex flex-col justify-between min-h-[240px]">
+                            <h3 class="text-sm font-bold wg-text flex items-center gap-2">
+                                <svg aria-hidden="true" class="w-4 h-4 text-sky-600 shrink-0" fill="none"
+                                    stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path d="M12 2.69l5.66 5.66a8 8 0 11-11.31 0z" stroke-linecap="round"
+                                        stroke-linejoin="round" />
+                                </svg>
+                                <span>Kelembapan dan Titik Embun</span>
+                            </h3>
+                            <div class="my-auto py-4">
+                                <p id="param-rh-nilai" class="text-4xl font-extrabold wg-text tabular-nums m-0">68%</p>
+                            </div>
+                            <div>
+                                <div class="w-full h-2 rounded-full wg-surface-subtle overflow-hidden">
+                                    <div id="param-rh-bar" class="h-full w-[68%] rounded-full bg-sky-500"></div>
+                                </div>
+                                <p id="param-embun-teks" class="text-xs wg-text-muted mt-3 leading-relaxed mb-0">
+                                    Titik embun sekitar 25&deg;C. Menunjukkan tingkat kelembapan udara permukaan.
+                                </p>
+                            </div>
+                        </article>
+
+                        <!-- 3. Siklus Surya (ukuran kartu tetap, gaya gelombang sinus) -->
+                        <article
+                            class="wg-card rounded-2xl border p-5 shadow-sm flex flex-col justify-between min-h-[240px]">
+                            <h3 class="text-sm font-bold wg-text flex items-center gap-2">
+                                <svg aria-hidden="true" class="w-4 h-4 text-sky-600 shrink-0" fill="none"
+                                    stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path d="M17 18a5 5 0 00-10 0" stroke-linecap="round" stroke-linejoin="round" />
+                                    <path d="M12 9V2m-7.78 9.22l1.42 1.42M1 18h2m18 0h2m-4.64-5.36l1.42-1.42M23 22H1"
+                                        stroke-linecap="round" stroke-linejoin="round" />
+                                </svg>
+                                <span>Siklus Surya</span>
+                            </h3>
+
+                            <div
+                                class="solar-panel relative mt-3 rounded-xl overflow-hidden flex-1 flex flex-col justify-between min-h-[145px]">
+                                <!-- Kurva sinus terbit-terbenam + matahari (dirender oleh JS) -->
+                                <svg id="solar-wave-svg" aria-label="Grafik posisi matahari terhadap cakrawala"
+                                    class="w-full h-full absolute inset-0" viewBox="0 0 240 120"
+                                    preserveAspectRatio="xMidYMid slice">
+                                </svg>
+
+                                <!-- Label ikon + waktu terbit dan terbenam sejajar titik potong cakrawala -->
+                                <div
+                                    class="relative z-10 mt-auto grid grid-cols-2 px-2 pb-3 pt-16 text-center tabular-nums">
+                                    <div class="flex flex-col items-center gap-0.5 pr-4">
+                                        <svg aria-hidden="true" class="w-5 h-5 wg-text-muted" viewBox="0 0 24 24"
+                                            fill="none">
+                                            <path d="M7 14a5 5 0 0110 0H7z" fill="currentColor" />
+                                            <path d="M4 16.5c2 0 3.2-1.5 5-1.5s3 1.5 5 1.5 3-1.5 6-1.5"
+                                                stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                                        </svg>
+                                        <span id="param-terbit"
+                                            class="text-sm font-bold wg-text leading-tight">05.30</span>
+                                    </div>
+                                    <div class="flex flex-col items-center gap-0.5 pl-4">
+                                        <svg aria-hidden="true" class="w-5 h-5 wg-text-muted" viewBox="0 0 24 24"
+                                            fill="none">
+                                            <path d="M7 14a5 5 0 0110 0H7z" fill="currentColor" />
+                                            <path d="M4 15.5c2 0 3.2 1.5 5 1.5s3-1.5 5-1.5 3 1.5 6 1.5"
+                                                stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                                        </svg>
+                                        <span id="param-terbenam"
+                                            class="text-sm font-bold wg-text leading-tight">17.58</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </article>
+
+                        <!-- 4. Arah & Kecepatan Angin -->
+                        <article class="wg-card rounded-2xl border p-5 shadow-sm flex flex-col min-h-[240px]">
+                            <h3 class="text-sm font-bold wg-text flex items-center gap-2">
+                                <svg aria-hidden="true" class="w-4 h-4 text-sky-600 shrink-0" fill="none"
+                                    stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path
+                                        d="M9.59 4.59A2 2 0 1111 8H2m10.59 11.41A2 2 0 1014 16H2m15.73-8.27A2.5 2.5 0 1119.5 12H2"
+                                        stroke-linecap="round" stroke-linejoin="round" />
+                                </svg>
+                                <span>Arah &amp; Kecepatan Angin</span>
+                            </h3>
+                            <div class="flex-1 flex items-center justify-between gap-4 pt-3">
+                                <!-- Kiri: kecepatan, arah, dan hembusan (rata kiri) -->
+                                <div class="min-w-0 flex-1 text-left">
+                                    <div class="flex items-baseline justify-start gap-1.5">
+                                        <span id="param-angin-nilai"
+                                            class="text-3xl font-extrabold wg-text tabular-nums leading-none">12</span>
+                                        <span class="text-xs font-semibold wg-text-soft">km/jam</span>
+                                    </div>
+                                    <p id="param-angin-arah" class="text-xs font-semibold text-sky-600 mt-2 mb-0">
+                                        Arah: ESE (Timur Tenggara)</p>
+                                    <p id="param-angin-gust" class="text-[11px] wg-text-muted mt-0.5 mb-0 tabular-nums">
+                                        Hembusan (Gusts): 20 km/jam</p>
+                                </div>
+
+                                <!-- Kanan: kompas arah angin -->
+                                <svg aria-label="Kompas arah angin" class="w-24 h-24 shrink-0" viewBox="0 0 80 80">
+                                    <circle cx="40" cy="40" r="36" class="kompas-latar" stroke-width="1.5" />
+                                    <circle cx="40" cy="40" fill="none" r="26" stroke="#94a3b8" stroke-opacity="0.35"
+                                        stroke-dasharray="2 3" stroke-width="1" />
+                                    <text class="kompas-label" font-size="7" font-weight="700" text-anchor="middle"
+                                        x="40" y="11">U</text>
+                                    <text class="kompas-label" font-size="7" font-weight="700" text-anchor="middle"
+                                        x="40" y="74">S</text>
+                                    <text class="kompas-label" font-size="7" font-weight="700" text-anchor="middle"
+                                        x="9" y="42.5">B</text>
+                                    <text fill="#0284c7" font-size="7" font-weight="700" text-anchor="middle" x="71"
+                                        y="42.5">T</text>
+                                    <g id="param-angin-jarum" transform="rotate(112.5 40 40)">
+                                        <polygon fill="#0284c7" points="40,15 44,40 40,36 36,40" />
+                                        <polygon fill="#94a3b8" points="40,65 44,40 40,44 36,40" />
+                                    </g>
+                                    <circle cx="40" cy="40" r="3" fill="#0f172a" />
+                                </svg>
+                            </div>
+                        </article>
+
+                        <!-- 5. Tekanan Udara -->
+                        <article
+                            class="wg-card rounded-2xl border p-5 shadow-sm flex flex-col justify-between min-h-[240px]">
+                            <h3 class="text-sm font-bold wg-text flex items-center gap-2">
+                                <svg aria-hidden="true" class="w-4 h-4 text-sky-600 shrink-0" fill="none"
+                                    stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <circle cx="12" cy="12" r="9" stroke-linecap="round" stroke-linejoin="round" />
+                                    <path d="M12 12l4-4M12 7v1" stroke-linecap="round" stroke-linejoin="round" />
+                                </svg>
+                                <span>Tekanan Udara</span>
+                            </h3>
+                            <div class="my-auto py-4">
+                                <div class="flex items-baseline gap-1.5">
+                                    <span id="param-tekanan-nilai"
+                                        class="text-4xl font-extrabold wg-text tabular-nums">1012</span>
+                                    <span class="text-xs font-semibold wg-text-soft">hPa</span>
+                                </div>
+                                <span id="param-tekanan-status"
+                                    class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold wg-badge-emerald mt-2">Normal</span>
+                            </div>
+                            <div>
+                                <div class="w-full h-2 rounded-full wg-surface-subtle overflow-hidden">
+                                    <div id="param-tekanan-bar" class="h-full w-3/4 rounded-full bg-sky-500"></div>
+                                </div>
+                                <p id="param-tekanan-teks" class="text-xs wg-text-muted mt-3 leading-relaxed mb-0">
+                                    Tekanan udara stabil, menandakan kondisi cuaca cenderung tenang.
+                                </p>
+                            </div>
+                        </article>
+
+                        <!-- 6. Kualitas Udara -->
+                        <article
+                            class="wg-card rounded-2xl border p-5 shadow-sm flex flex-col justify-between min-h-[240px]">
+                            <h3 class="text-sm font-bold wg-text flex items-center gap-2">
+                                <svg aria-hidden="true" class="w-4 h-4 text-sky-600 shrink-0" fill="none"
+                                    stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path d="M3 8h13a3 3 0 100-6M3 12h16a3 3 0 110 6M3 16h9" stroke-linecap="round"
+                                        stroke-linejoin="round" />
+                                </svg>
+                                <span>Kualitas Udara</span>
+                            </h3>
+                            <div class="my-auto py-4">
+                                <div class="flex items-baseline gap-1.5">
+                                    <span id="param-aqi-nilai"
+                                        class="text-4xl font-extrabold wg-text tabular-nums">78</span>
+                                    <span class="text-xs font-semibold wg-text-soft">US AQI</span>
+                                </div>
+                                <span id="param-aqi-status"
+                                    class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold wg-badge-amber mt-2">Sedang</span>
+                            </div>
+                            <div>
+                                <div class="w-full h-2 rounded-full wg-surface-subtle overflow-hidden">
+                                    <div id="param-aqi-bar" class="h-full w-[52%] rounded-full bg-amber-400"></div>
+                                </div>
+                                <p id="param-aqi-teks" class="text-xs wg-text-muted mt-3 leading-relaxed mb-0">
+                                    Indikator PM2.5: 10 &micro;g/m&sup3; &bull; Pantau lonjakan asap di sekitar titik
+                                    karhutla.
+                                </p>
+                            </div>
+                        </article>
+                    </div>
+                </section>
+
+                <!-- ===== BARIS 5: PETA INTERAKTIF HOTSPOT & LAPORAN WARGA ===== -->
+                <section id="peta" class="wg-card rounded-2xl border p-6 shadow-sm" aria-labelledby="judul-peta">
+                    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-3">
+                        <div>
+                            <h2 id="judul-peta" class="text-base font-bold wg-text">Peta Cuaca, Hotspot &amp; Laporan
+                                Warga</h2>
+                            <p class="petunjuk text-xs wg-text-muted mt-0.5 mb-0">
+                                Klik titik mana saja pada peta untuk mengecek cuaca dan risiko karhutla di lokasi
+                                tersebut.
+                            </p>
+                        </div>
+
+                        <!-- Kontrol UI Layer & Waktu (siap dihubungkan ke laporan.js) -->
+                        <div class="flex flex-wrap items-center gap-2 text-xs font-medium wg-text-muted">
+                            <div role="group" aria-label="Filter waktu peta"
+                                class="inline-flex items-center p-0.5 rounded-full wg-surface-subtle border wg-border">
+                                <button type="button" aria-pressed="true" data-peta-waktu="saat-ini"
+                                    class="peta-waktu-btn peta-waktu-aktif px-3 py-1 rounded-full text-xs font-semibold transition-all">Saat
+                                    Ini</button>
+                                <button type="button" aria-pressed="false" data-peta-waktu="kemarin"
+                                    class="peta-waktu-btn px-3 py-1 rounded-full text-xs font-medium transition-all">Kemarin</button>
+                            </div>
+                            <label
+                                class="inline-flex items-center gap-1.5 cursor-pointer select-none px-2.5 py-1 rounded-full wg-surface-subtle border wg-border">
+                                <input id="toggle-layer-hotspot" type="checkbox" checked
+                                    class="rounded border-slate-300 text-sky-600 focus:ring-sky-500/20 w-3.5 h-3.5 cursor-pointer">
+                                <span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>
+                                <span>Hotspot</span>
+                            </label>
+                            <label
+                                class="inline-flex items-center gap-1.5 cursor-pointer select-none px-2.5 py-1 rounded-full wg-surface-subtle border wg-border">
+                                <input id="toggle-layer-laporan" type="checkbox" checked
+                                    class="rounded border-slate-300 text-sky-600 focus:ring-sky-500/20 w-3.5 h-3.5 cursor-pointer">
+                                <span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>
+                                <span>Laporan Warga</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="legenda-peta mb-2" aria-label="Keterangan simbol peta">
+                        <span><i class="titik-legenda hotspot-tinggi"></i> Hotspot kepercayaan tinggi</span>
+                        <span><i class="titik-legenda hotspot-sedang"></i> Hotspot kepercayaan rendah/sedang</span>
+                        <span><i class="titik-legenda pin-laporan"></i> Pin laporan warga terverifikasi</span>
+                    </div>
+
+                    <p id="status-hotspot" class="status text-xs wg-text-muted mb-2" role="status" aria-live="polite">
+                        Memuat data hotspot NASA FIRMS...
+                    </p>
+                    <div id="peta-utama" class="peta-interaktif rounded-xl border wg-border overflow-hidden"
+                        role="region" aria-label="Peta interaktif hotspot dan laporan warga"></div>
+                </section>
+
+                <!-- ===== BARIS 6: LAPORAN WARGA, MODERASI ADMIN & RIWAYAT SAYA ===== -->
+                <section id="laporan" class="wg-card rounded-2xl border p-6 shadow-sm space-y-5"
+                    aria-labelledby="judul-laporan">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h2 id="judul-laporan" class="text-base font-bold wg-text">Laporan Warga Terbaru</h2>
+                            <p class="text-xs wg-text-muted mt-0.5 mb-0">
+                                Laporan kebakaran terverifikasi dari komunitas di seluruh Indonesia.
+                            </p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <!-- Tombol Buat Laporan: disembunyikan untuk Pengunjung via CSS :has() -->
+                            <button id="btn-buka-lapor" type="button"
+                                class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold shadow-sm transition-colors">
+                                <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor"
+                                    stroke-width="2" viewBox="0 0 24 24">
+                                    <path d="M12 4v16m8-8H4" stroke-linecap="round" stroke-linejoin="round" />
+                                </svg>
+                                <span>Buat Laporan</span>
+                            </button>
+                            <!-- Tampil hanya saat Pengunjung belum masuk -->
+                            <button id="btn-hint-masuk" type="button"
+                                class="hint-masuk-lapor inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full wg-surface-subtle border wg-border hover:border-sky-400 text-xs font-semibold text-sky-600 transition-colors">
+                                Ingin melapor? Masuk terlebih dahulu
+                            </button>
+                        </div>
+                    </div>
+
+                    <p class="banner-darurat rounded-xl p-3.5 text-xs leading-relaxed m-0">
+                        <strong>Peringatan darurat:</strong> Laporan warga berstatus <em>belum dikonfirmasi petugas</em>
+                        dan bukan pengganti panggilan darurat. Jika api membahayakan, segera hubungi
+                        <strong>112</strong>, <strong>BPBD setempat</strong>, atau <strong>Manggala Agni</strong>.
+                    </p>
+
+                    <!-- Panel Moderasi Admin (muncul otomatis hanya untuk peran Admin) -->
+                    <div id="panel-moderasi" class="panel-kelola panel-moderasi rounded-2xl border p-5 space-y-4"
+                        hidden>
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div>
+                                <h3 class="text-sm font-bold wg-text">Moderasi Laporan Warga (Admin)</h3>
+                                <p class="meta text-xs wg-text-muted mt-0.5 mb-0">
+                                    Tinjau foto bukti, koordinat, dan deskripsi sebelum menyetujui laporan untuk tayang
+                                    publik.
+                                </p>
+                            </div>
+                            <div id="filter-moderasi" role="group" aria-label="Filter status moderasi"
+                                class="flex flex-wrap items-center gap-1.5 shrink-0">
+                                <button type="button" data-filter-status="semua" aria-pressed="true"
+                                    class="mod-filter-btn mod-filter-aktif px-3 py-1.5 rounded-full text-xs font-semibold transition-colors">
+                                    Semua (<span data-count="semua">0</span>)
+                                </button>
+                                <button type="button" data-filter-status="menunggu" aria-pressed="false"
+                                    class="mod-filter-btn px-3 py-1.5 rounded-full text-xs font-medium transition-colors">
+                                    Menunggu (<span data-count="menunggu">0</span>)
+                                </button>
+                                <button type="button" data-filter-status="terverifikasi" aria-pressed="false"
+                                    class="mod-filter-btn px-3 py-1.5 rounded-full text-xs font-medium transition-colors">
+                                    Terverifikasi (<span data-count="terverifikasi">0</span>)
+                                </button>
+                            </div>
+                        </div>
+                        <div id="daftar-moderasi" class="daftar-laporan"></div>
+                    </div>
+
+                    <!-- Feed Laporan Publik Terverifikasi -->
+                    <div>
+                        <p id="status-laporan" class="status text-xs wg-text-muted" role="status" aria-live="polite">
+                            Memuat laporan warga...
+                        </p>
+                        <div id="daftar-laporan" class="daftar-laporan"></div>
+                    </div>
+
+                    <!-- Panel Riwayat Laporan Saya (muncul otomatis saat Pelapor / Admin masuk) -->
+                    <div id="panel-riwayat" class="panel-kelola rounded-2xl border p-5 space-y-3" hidden>
+                        <div>
+                            <h3 class="text-sm font-bold wg-text">Riwayat Laporan Saya</h3>
+                            <p class="meta text-xs wg-text-muted mt-0.5 mb-0">
+                                Pantau status verifikasi, alasan penolakan, atau hapus laporan Anda sendiri.
+                            </p>
+                        </div>
+                        <div id="daftar-riwayat" class="daftar-laporan"></div>
+                    </div>
+                </section>
+            </main>
+
+            <!-- ===== FOOTER ===== -->
+            <footer id="sumber" class="wg-surface border-t px-4 sm:px-6 lg:px-8 py-5 mt-auto">
+                <div class="max-w-7xl mx-auto text-[11px] wg-text-muted leading-relaxed space-y-1">
+                    <p class="m-0">
+                        <strong class="wg-text">Sumber data:</strong>
+                        <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer"
+                            class="text-sky-600 hover:underline">Weather data by Open-Meteo.com</a>,
+                        titik panas satelit oleh
+                        <a href="https://firms.modaps.eosdis.nasa.gov/" target="_blank" rel="noopener noreferrer"
+                            class="text-sky-600 hover:underline">NASA FIRMS</a>,
+                        peta oleh OpenStreetMap, dan laporan warga komunitas.
+                    </p>
+                    <p class="m-0">
+                        Informasi ini bersifat indikatif dan bukan peringatan resmi. Ambang skor kewaspadaan karhutla
+                        masih berupa draf asumsi. Rujukan resmi: BMKG dan Kementerian Kehutanan (SiPongi+).
+                    </p>
+                    <p class="font-semibold wg-text-soft m-0">
+                        Proyek pembelajaran mata kuliah Rekayasa Perangkat Lunak. Nonkomersial.
+                    </p>
+                </div>
+            </footer>
+        </div>
+    </div>
+
+    <!-- ===== MODAL 1: MASUK (dialog native agar kompatibel dengan laporan.js .showModal()) ===== -->
+    <dialog id="modal-masuk" class="modal-kotak" aria-labelledby="judul-modal-masuk">
+        <form id="form-masuk" class="flex flex-col min-h-0 flex-1 overflow-hidden">
+            <div class="flex items-start justify-between gap-4 px-5 sm:px-6 py-4 border-b wg-border shrink-0">
+                <div class="flex items-center gap-3">
+                    <div
+                        class="w-9 h-9 rounded-xl bg-sky-600 text-white flex items-center justify-center shadow-sm shrink-0">
+                        <svg aria-hidden="true" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2"
+                            viewBox="0 0 24 24">
+                            <path d="M12 3l7 3v5c0 4.97-3.05 9.15-7 10.5C8.05 20.15 5 15.97 5 11V6l7-3z"
+                                stroke-linecap="round" stroke-linejoin="round" />
+                            <path d="M9.5 13.5a2.5 2.5 0 014.9-.7 2 2 0 01-.4 3.95H9.5a2 2 0 010-3.25z"
+                                stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                    </div>
+                    <div>
+                        <h2 id="judul-modal-masuk" class="text-base font-bold wg-text">Masuk ke WeatherGuard</h2>
+                        <p class="text-[11px] wg-text-muted mt-0.5 mb-0">Akses pelaporan &amp; riwayat akun Anda.</p>
+                    </div>
+                </div>
+                <button type="button" data-tutup="modal-masuk" aria-label="Tutup"
+                    class="tombol-tutup p-1.5 rounded-lg wg-text-soft hover:bg-slate-100 transition-colors">&times;</button>
+            </div>
+
+            <div class="p-5 sm:p-6 space-y-4 overflow-y-auto">
+                <p id="galat-masuk" class="pesan-kesalahan m-0" role="alert" hidden></p>
+
+                <div>
+                    <label for="input-email" class="block text-xs font-semibold wg-text mb-1.5">Email</label>
+                    <input id="input-email" type="email" required autocomplete="email"
+                        placeholder="nama@weatherguard.id" class="wg-input w-full px-3.5 py-2.5 rounded-xl text-sm">
+                </div>
+
+                <div>
+                    <label for="input-sandi" class="block text-xs font-semibold wg-text mb-1.5">Kata sandi</label>
+                    <div class="relative">
+                        <input id="input-sandi" type="password" required autocomplete="current-password"
+                            placeholder="Masukkan kata sandi"
+                            class="wg-input w-full pl-3.5 pr-11 py-2.5 rounded-xl text-sm">
+                        <button id="btn-toggle-sandi" type="button" aria-label="Tampilkan kata sandi"
+                            class="absolute inset-y-0 right-0 px-3 flex items-center wg-text-soft hover:text-sky-600">
+                            <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2"
+                                viewBox="0 0 24 24">
+                                <path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" stroke-linecap="round"
+                                    stroke-linejoin="round" />
+                                <path
+                                    d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                                    stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <p class="catatan-demo rounded-xl p-3 text-xs leading-relaxed m-0">
+                    Pendaftaran akun publik dinonaktifkan pada versi demo. Silakan masuk menggunakan akun Pelapor atau
+                    Admin yang telah disiapkan.
+                </p>
+            </div>
+
+            <div class="flex items-center justify-end gap-2.5 px-5 sm:px-6 py-4 border-t wg-border shrink-0">
+                <button type="button" data-tutup="modal-masuk" class="tombol-sekunder">Batal</button>
+                <button id="btn-submit-masuk" type="submit"
+                    class="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold shadow-sm transition-colors">
+                    Masuk
+                </button>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- ===== MODAL 2: BUAT LAPORAN KEBAKARAN ===== -->
+    <dialog id="modal-lapor" class="modal-kotak modal-lebar" aria-labelledby="judul-modal-lapor">
+        <form id="form-lapor" class="flex flex-col min-h-0 flex-1 overflow-hidden">
+            <div class="flex items-center justify-between gap-4 px-5 sm:px-6 py-4 border-b wg-border shrink-0">
+                <h2 id="judul-modal-lapor" class="text-base font-bold wg-text">Buat Laporan Kebakaran</h2>
+                <button type="button" data-tutup="modal-lapor" aria-label="Tutup"
+                    class="tombol-tutup p-1.5 rounded-lg wg-text-soft hover:bg-slate-100 transition-colors">&times;</button>
+            </div>
+
+            <div class="p-5 sm:p-6 space-y-4 overflow-y-auto">
+                <p class="banner-darurat rounded-xl p-3.5 text-xs leading-relaxed m-0">
+                    Laporan ini akan ditinjau admin sebelum tayang publik. Untuk keadaan darurat, hubungi
+                    <strong>112</strong> atau <strong>BPBD setempat</strong> terlebih dahulu.
+                </p>
+
+                <p id="galat-lapor" class="pesan-kesalahan m-0" role="alert" hidden></p>
+                <p id="info-pelapor-form" class="meta text-xs wg-text-muted m-0">Pelapor: -</p>
+
+                <!-- Dropzone Upload Foto (1–3 foto) -->
+                <div>
+                    <label for="input-foto" class="block text-xs font-semibold wg-text mb-1.5">
+                        Foto bukti (1&ndash;3 foto: JPG, PNG, atau WebP; maks. 5 MB/foto)
+                    </label>
+                    <div class="wg-surface-subtle border wg-border flex items-center gap-3 px-3 py-2 rounded-xl">
+                        <label for="input-foto"
+                            class="wg-card border wg-border hover:border-sky-400 px-3 py-1.5 rounded-lg text-xs font-semibold wg-text cursor-pointer transition-colors shrink-0">
+                            Pilih Foto
+                        </label>
+                        <span id="label-nama-foto" class="text-xs wg-text-muted truncate">Belum ada foto dipilih</span>
+                        <input id="input-foto" type="file" accept="image/jpeg,image/png,image/webp" multiple required
+                            class="sr-only">
+                    </div>
+
+                    <div id="foto-empty-state"
+                        class="mt-2.5 rounded-xl border border-dashed wg-border wg-surface-subtle py-5 px-4 flex flex-col items-center justify-center text-center">
+                        <svg aria-hidden="true" class="w-6 h-6 wg-text-soft mb-1" fill="none" stroke="currentColor"
+                            stroke-width="1.5" viewBox="0 0 24 24">
+                            <path
+                                d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+                                stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                        <p class="text-xs font-medium wg-text-muted m-0">Belum ada foto dipilih</p>
+                        <p class="text-[11px] wg-text-soft mt-0.5 mb-0">Pilih 1&ndash;3 foto untuk pratinjau</p>
+                    </div>
+                    <p id="foto-error-state" class="pesan-kesalahan mt-2 mb-0" role="alert" hidden></p>
+                    <div id="foto-preview-grid" class="grid grid-cols-3 gap-2.5 mt-2.5" hidden></div>
+
+                    <p class="text-[11px] wg-text-soft mt-1.5 mb-0">
+                        Foto otomatis dikompresi di bawah 500 KB dan metadata lokasi (EXIF) dihapus demi privasi.
+                    </p>
+                </div>
+
+                <!-- Mini Peta Pin Lokasi -->
+                <div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                        <label class="text-xs font-semibold wg-text">Pin lokasi kejadian (klik atau geser pin di
+                            peta)</label>
+                        <button id="btn-lokasi-saya" type="button" class="tombol-sekunder tombol-mini">
+                            Gunakan lokasi perangkat
+                        </button>
+                    </div>
+                    <div id="peta-pin" class="peta-pin rounded-xl border wg-border overflow-hidden"></div>
+                    <p id="teks-koordinat" class="meta text-[11px] wg-text-muted mt-1.5 mb-0 tabular-nums">
+                        Koordinat terpilih: -2.2100, 113.9200
+                    </p>
+                </div>
+
+                <!-- Waktu Kejadian (datetime-local) -->
+                <div>
+                    <label for="input-waktu" class="block text-xs font-semibold wg-text mb-1.5">
+                        Waktu kejadian (maksimal 24 jam terakhir)
+                    </label>
+                    <input id="input-waktu" type="datetime-local" required
+                        class="wg-input w-full px-3.5 py-2.5 rounded-xl text-sm">
+                </div>
+
+                <!-- Deskripsi + Penghitung Karakter -->
+                <div>
+                    <div class="flex items-center justify-between gap-2 mb-1.5">
+                        <label for="input-deskripsi" class="text-xs font-semibold wg-text">
+                            Deskripsi singkat kejadian (10&ndash;300 karakter)
+                        </label>
+                        <span id="hitung-deskripsi" class="text-[11px] wg-text-soft tabular-nums">0/300</span>
+                    </div>
+                    <textarea id="input-deskripsi" rows="3" minlength="10" maxlength="300" required
+                        placeholder="Contoh: Terlihat asap tebal dan api di semak belukar dekat permukiman warga..."
+                        class="wg-input w-full px-3.5 py-2.5 rounded-xl text-sm"></textarea>
+                </div>
+
+                <!-- Pernyataan Kebenaran -->
+                <label class="flex items-start gap-2.5 cursor-pointer select-none">
+                    <input id="input-pernyataan" type="checkbox" required
+                        class="mt-0.5 rounded border-slate-300 text-sky-600 focus:ring-sky-500/20 w-4 h-4 cursor-pointer shrink-0">
+                    <span class="text-xs wg-text-muted leading-relaxed">
+                        Saya menyatakan informasi dan foto ini benar sepengetahuan saya, serta memahami bahwa laporan
+                        akan diperiksa admin sebelum ditayangkan.
+                    </span>
+                </label>
+            </div>
+
+            <div class="flex items-center justify-end gap-2.5 px-5 sm:px-6 py-4 border-t wg-border shrink-0">
+                <button type="button" data-tutup="modal-lapor" class="tombol-sekunder">Batal</button>
+                <button id="btn-submit-lapor" type="submit"
+                    class="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold shadow-sm transition-colors">
+                    Kirim laporan
+                </button>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- ===== MODAL 3: DETAIL LAPORAN ===== -->
+    <dialog id="modal-detail" class="modal-kotak modal-lebar" aria-labelledby="judul-modal-detail">
+        <div class="flex flex-col min-h-0 flex-1 overflow-hidden">
+            <div class="flex items-center justify-between gap-4 px-5 sm:px-6 py-4 border-b wg-border shrink-0">
+                <h2 id="judul-modal-detail" class="text-base font-bold wg-text">Detail Laporan Warga</h2>
+                <button type="button" data-tutup="modal-detail" aria-label="Tutup"
+                    class="tombol-tutup p-1.5 rounded-lg wg-text-soft hover:bg-slate-100 transition-colors">&times;</button>
+            </div>
+            <div id="isi-detail" class="p-5 sm:p-6 space-y-3 overflow-y-auto"></div>
+            <div class="flex items-center justify-end px-5 sm:px-6 py-4 border-t wg-border shrink-0">
+                <button type="button" data-tutup="modal-detail" class="tombol-sekunder">Tutup</button>
             </div>
         </div>
-    </header>
+    </dialog>
 
-    <main id="beranda">
-
-        <!-- ===== 2. CATATAN DATA CONTOH ===== -->
-        <p class="catatan-data bungkus" role="note">
-            <strong id="catatan-judul">Data contoh.</strong>
-            <span id="catatan-isi">Tampilan ini belum terhubung ke sumber data cuaca. Angka hanya untuk memperlihatkan
-                tata letak.</span>
-        </p>
-
-        <!-- ===== 3. PILIH LOKASI SELURUH INDONESIA (FR-02) ===== -->
-        <section class="bungkus lokasi" aria-labelledby="judul-lokasi">
-            <h1 id="judul-lokasi" class="judul-halaman">Cuaca dan kewaspadaan karhutla</h1>
-            <div class="kontrol-lokasi-grid">
-                <div class="pilih-lokasi kotak-cari-lokasi">
-                    <label for="cari-lokasi">Cari kota / kecamatan di Indonesia</label>
-                    <input type="search" id="cari-lokasi"
-                        placeholder="Ketik nama kota, misal: Pekanbaru, Makassar, Bandung..." autocomplete="off">
-                    <ul id="hasil-cari-lokasi" class="daftar-saran-lokasi" hidden></ul>
+    <!-- ===== MODAL 4: METODOLOGI & SIMULATOR RISIKO KEBAKARAN ===== -->
+    <dialog id="fire-risk-modal" class="modal-kotak modal-lebar" aria-labelledby="fire-risk-modal-title">
+        <div class="flex flex-col min-h-0 flex-1 overflow-hidden">
+            <div class="flex items-center justify-between gap-4 px-5 sm:px-6 py-4 border-b wg-border shrink-0">
+                <div>
+                    <h2 id="fire-risk-modal-title" class="text-base font-bold wg-text">Bagaimana Skor Risiko Kebakaran
+                        Dihitung</h2>
+                    <p class="text-xs wg-text-muted mt-0.5 mb-0">Metodologi perhitungan &amp; simulator interaktif</p>
                 </div>
-                <div class="pilih-lokasi">
-                    <label for="pilih-lokasi">Atau pilih kota cepat</label>
-                    <select id="pilih-lokasi" name="lokasi">
-                        <option value="0" selected>Palangka Raya, Kalimantan Tengah</option>
-                    </select>
-                </div>
-                <div class="aksi-gps-lokasi">
-                    <button type="button" id="btn-lokasi-gps" class="tombol-sekunder">Gunakan lokasi saya</button>
-                </div>
+                <button type="button" data-tutup="fire-risk-modal" aria-label="Tutup"
+                    class="tombol-tutup p-1.5 rounded-lg wg-text-soft hover:bg-slate-100 transition-colors">&times;</button>
             </div>
-            <p class="petunjuk">Tip: Anda juga dapat mengeklik titik mana saja pada peta di bawah untuk mengecek cuaca
-                dan risiko karhutla di lokasi tersebut.</p>
-            <!-- Status pemuatan; dibaca pembaca layar karena aria-live -->
-            <p id="status" class="status" role="status" aria-live="polite"></p>
-        </section>
 
-        <!-- ===== 4. CUACA SAAT INI + KEWASPADAAN (FR-01, FR-06, FR-07, FR-08) ===== -->
-        <div class="bungkus utama-grid">
+            <div class="p-5 sm:p-6 space-y-5 overflow-y-auto">
+                <div
+                    class="rounded-xl wg-surface-subtle border wg-border p-4 text-xs wg-text-muted leading-relaxed space-y-2.5">
+                    <p class="m-0">
+                        <strong class="wg-text">Metodologi Perhitungan:</strong> Risiko kebakaran dihitung dari
+                        <strong class="wg-text">6 faktor</strong> lingkungan dan cuaca. Setiap faktor diberi nilai
+                        <strong class="wg-text">0&ndash;3 poin</strong> (maksimal <strong class="wg-text">18
+                            poin</strong>), lalu dikonversi menjadi persentase:
+                    </p>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center font-semibold">
+                        <div class="px-2 py-1.5 rounded-lg wg-badge-emerald">0&ndash;25% Rendah</div>
+                        <div class="px-2 py-1.5 rounded-lg wg-badge-amber">26&ndash;50% Sedang</div>
+                        <div class="px-2 py-1.5 rounded-lg wg-badge-orange">51&ndash;75% Tinggi</div>
+                        <div class="px-2 py-1.5 rounded-lg wg-badge-red">&gt;75% Sangat Tinggi</div>
+                    </div>
+                </div>
 
-            <section class="cuaca" aria-labelledby="judul-cuaca">
-                <h2 id="judul-cuaca">Cuaca saat ini di <span data-lokasi>Palangka Raya, Kalimantan Tengah</span></h2>
-                <p class="suhu"><span class="angka-suhu" id="suhu">33</span><span class="satuan-suhu">&deg;C</span></p>
-                <p class="kondisi" id="kondisi">Cerah berawan</p>
-                <dl class="rincian">
-                    <div>
-                        <dt>Kelembapan</dt>
-                        <dd id="kelembapan">62%</dd>
+                <!-- Simulator 6 Faktor -->
+                <div class="border-t wg-border pt-4 space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <h3 class="text-sm font-bold wg-text">Simulator Faktor Risiko Interaktif</h3>
+                            <p class="text-xs wg-text-muted mt-0.5 mb-0">Geser slider untuk melihat perubahan skor dan
+                                kategori secara langsung.</p>
+                        </div>
+                        <div class="flex items-center gap-2.5 shrink-0">
+                            <span id="sim-total-score" class="text-xs font-bold wg-text tabular-nums">3 / 18 poin
+                                (17%)</span>
+                            <span id="sim-risk-badge"
+                                class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold wg-badge-emerald">Rendah</span>
+                        </div>
                     </div>
-                    <div>
-                        <dt>Angin</dt>
-                        <dd id="angin">12 km/jam</dd>
-                    </div>
-                    <div>
-                        <dt>Curah hujan</dt>
-                        <dd id="curah">0 mm</dd>
-                    </div>
-                    <div>
-                        <dt>Peluang hujan</dt>
-                        <dd id="peluang">10%</dd>
-                    </div>
-                </dl>
-                <p class="meta" id="meta-cuaca">Diperbarui: [waktu terakhir]. Sumber: Open-Meteo.</p>
-                <!-- Area pesan kesalahan (FR-10): akan terisi bila API gagal -->
-                <p class="pesan-kesalahan" id="pesan-kesalahan" role="alert" hidden>
-                    <span id="teks-kesalahan">Data cuaca belum bisa dimuat. Periksa koneksi internet lalu coba
-                        lagi.</span>
-                    <button type="button" id="coba-lagi" class="tombol-kecil">Coba lagi</button>
-                </p>
-            </section>
 
-            <section class="waspada" id="kewaspadaan" aria-labelledby="judul-waspada">
-                <h2 id="judul-waspada">Kewaspadaan karhutla</h2>
-                <p class="tanda-contoh" id="tanda-contoh-waspada">CONTOH: belum dihitung dari data nyata</p>
-                <p class="pesan-kesalahan" id="kesalahan-waspada" role="alert" hidden></p>
-                <p class="kategori" id="kategori" data-tingkat="tinggi">Tinggi</p>
-                <p class="skor-teks" id="skor-teks">Skor 10 dari 15 poin (67%)</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div class="p-3.5 rounded-xl border wg-border wg-surface-subtle space-y-2">
+                            <div class="flex items-center justify-between gap-2 text-xs">
+                                <label for="sim-dry-days" class="font-semibold wg-text">Hari kering
+                                    berturut-turut</label>
+                                <span id="sim-dry-days-pts" class="font-bold tabular-nums">0/3 poin</span>
+                            </div>
+                            <input id="sim-dry-days" type="range" min="0" max="30" step="1" value="1"
+                                class="w-full accent-sky-600 cursor-pointer">
+                            <div class="flex justify-between text-[11px] wg-text-soft tabular-nums">
+                                <span>0 hari</span>
+                                <span id="sim-dry-days-val" class="font-bold wg-text">1 hari</span>
+                                <span>30 hari</span>
+                            </div>
+                        </div>
 
-                <!-- Skala kewaspadaan: penanda digeser lewat variabel --skor (persen) -->
-                <div class="skala" id="skala" style="--skor: 67" role="img"
-                    aria-label="Skala kewaspadaan: skor 67 persen, kategori Tinggi">
-                    <span class="penanda" aria-hidden="true"></span>
-                    <ul class="segmen" aria-hidden="true">
-                        <li class="s-rendah">Rendah</li>
-                        <li class="s-sedang">Sedang</li>
-                        <li class="s-tinggi">Tinggi</li>
-                        <li class="s-sangat">Sangat tinggi</li>
+                        <div class="p-3.5 rounded-xl border wg-border wg-surface-subtle space-y-2">
+                            <div class="flex items-center justify-between gap-2 text-xs">
+                                <label for="sim-rain-7d" class="font-semibold wg-text">Total hujan 7 hari</label>
+                                <span id="sim-rain-7d-pts" class="font-bold tabular-nums">0/3 poin</span>
+                            </div>
+                            <input id="sim-rain-7d" type="range" min="0" max="150" step="0.1" value="73.3"
+                                class="w-full accent-sky-600 cursor-pointer">
+                            <div class="flex justify-between text-[11px] wg-text-soft tabular-nums">
+                                <span>0 mm</span>
+                                <span id="sim-rain-7d-val" class="font-bold wg-text">73.3 mm</span>
+                                <span>150 mm</span>
+                            </div>
+                        </div>
+
+                        <div class="p-3.5 rounded-xl border wg-border wg-surface-subtle space-y-2">
+                            <div class="flex items-center justify-between gap-2 text-xs">
+                                <label for="sim-max-temp" class="font-semibold wg-text">Suhu maksimum</label>
+                                <span id="sim-max-temp-pts" class="font-bold tabular-nums">2/3 poin</span>
+                            </div>
+                            <input id="sim-max-temp" type="range" min="20" max="45" step="0.1" value="33.1"
+                                class="w-full accent-sky-600 cursor-pointer">
+                            <div class="flex justify-between text-[11px] wg-text-soft tabular-nums">
+                                <span>20 &deg;C</span>
+                                <span id="sim-max-temp-val" class="font-bold wg-text">33.1 &deg;C</span>
+                                <span>45 &deg;C</span>
+                            </div>
+                        </div>
+
+                        <div class="p-3.5 rounded-xl border wg-border wg-surface-subtle space-y-2">
+                            <div class="flex items-center justify-between gap-2 text-xs">
+                                <label for="sim-humidity" class="font-semibold wg-text">Kelembapan</label>
+                                <span id="sim-humidity-pts" class="font-bold tabular-nums">0/3 poin</span>
+                            </div>
+                            <input id="sim-humidity" type="range" min="10" max="100" step="1" value="86"
+                                class="w-full accent-sky-600 cursor-pointer">
+                            <div class="flex justify-between text-[11px] wg-text-soft tabular-nums">
+                                <span>10%</span>
+                                <span id="sim-humidity-val" class="font-bold wg-text">86%</span>
+                                <span>100%</span>
+                            </div>
+                        </div>
+
+                        <div class="p-3.5 rounded-xl border wg-border wg-surface-subtle space-y-2">
+                            <div class="flex items-center justify-between gap-2 text-xs">
+                                <label for="sim-wind" class="font-semibold wg-text">Kecepatan angin</label>
+                                <span id="sim-wind-pts" class="font-bold tabular-nums">1/3 poin</span>
+                            </div>
+                            <input id="sim-wind" type="range" min="0" max="50" step="0.1" value="12.3"
+                                class="w-full accent-sky-600 cursor-pointer">
+                            <div class="flex justify-between text-[11px] wg-text-soft tabular-nums">
+                                <span>0 km/jam</span>
+                                <span id="sim-wind-val" class="font-bold wg-text">12.3 km/jam</span>
+                                <span>50 km/jam</span>
+                            </div>
+                        </div>
+
+                        <div class="p-3.5 rounded-xl border wg-border wg-surface-subtle space-y-2">
+                            <div class="flex items-center justify-between gap-2 text-xs">
+                                <label for="sim-hotspot" class="font-semibold wg-text">Hotspot radius 50 km</label>
+                                <span id="sim-hotspot-pts" class="font-bold tabular-nums">0/3 poin</span>
+                            </div>
+                            <input id="sim-hotspot" type="range" min="0" max="20" step="1" value="0"
+                                class="w-full accent-sky-600 cursor-pointer">
+                            <div class="flex justify-between text-[11px] wg-text-soft tabular-nums">
+                                <span>0 titik</span>
+                                <span id="sim-hotspot-val" class="font-bold wg-text">0 titik</span>
+                                <span>20 titik</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Satu kotak Tips Pencegahan saja (duplikasi dihapus) -->
+                <div class="wg-badge-amber rounded-xl border p-4 text-xs space-y-2">
+                    <div class="flex items-center gap-2 font-bold">
+                        <svg aria-hidden="true" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor"
+                            stroke-width="2" viewBox="0 0 24 24">
+                            <path d="M12 3l7 3v5c0 4.97-3.05 9.15-7 10.5C8.05 20.15 5 15.97 5 11V6l7-3z"
+                                stroke-linecap="round" stroke-linejoin="round" />
+                            <path d="M12 8v4m0 4h.01" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                        <span>Tips Pencegahan</span>
+                    </div>
+                    <ul class="list-disc pl-5 space-y-1 leading-relaxed m-0">
+                        <li>Jangan membakar lahan, semak, atau sampah di area kering terutama saat angin kencang.</li>
+                        <li>Pastikan puntung rokok benar-benar padam sebelum dibuang.</li>
+                        <li>Segera hubungi nomor darurat setempat (112) atau BPBD bila melihat titik api atau asap
+                            tebal.
+                        </li>
                     </ul>
                 </div>
-
-                <table class="faktor">
-                    <caption>Faktor penyusun skor</caption>
-                    <thead>
-                        <tr>
-                            <th scope="col">Faktor</th>
-                            <th scope="col">Kondisi</th>
-                            <th scope="col">Poin</th>
-                        </tr>
-                    </thead>
-                    <tbody id="badan-faktor">
-                        <tr>
-                            <th scope="row">Hari kering berturut-turut</th>
-                            <td>6 hari</td>
-                            <td>2 dari 3</td>
-                        </tr>
-                        <tr>
-                            <th scope="row">Total hujan 7 hari</th>
-                            <td>3 mm</td>
-                            <td>3 dari 3</td>
-                        </tr>
-                        <tr>
-                            <th scope="row">Suhu maksimum</th>
-                            <td>34 &deg;C</td>
-                            <td>2 dari 3</td>
-                        </tr>
-                        <tr>
-                            <th scope="row">Kelembapan</th>
-                            <td>62%</td>
-                            <td>2 dari 3</td>
-                        </tr>
-                        <tr>
-                            <th scope="row">Kecepatan angin</th>
-                            <td>12 km/jam</td>
-                            <td>1 dari 3</td>
-                        </tr>
-                    </tbody>
-                </table>
-                <p class="meta" id="catatan-waspada">Skor dihitung tanpa data hotspot. Hasil ini indikatif dan bukan
-                    peringatan resmi.</p>
-
-                <details class="penjelasan">
-                    <summary>Bagaimana skor dihitung</summary>
-                    <p>Setiap faktor diberi poin 0 sampai 3. Total poin diubah menjadi persen, lalu dikelompokkan:
-                        0&ndash;25% Rendah, 26&ndash;50% Sedang, 51&ndash;75% Tinggi, di atas 75% Sangat tinggi. Ambang
-                        tiap faktor masih berupa draf asumsi dan akan ditinjau.</p>
-                    <p>Tips pencegahan: jangan membakar lahan atau sampah di area kering, pastikan puntung rokok padam,
-                        dan segera hubungi nomor darurat setempat bila melihat api.</p>
-                </details>
-            </section>
-        </div>
-
-        <!-- ===== 5. PRAKIRAAN PER JAM DAN 7 HARI (FR-04, FR-05, FR-06) ===== -->
-        <section class="bungkus prakiraan" id="prakiraan" aria-labelledby="judul-jam">
-            <h2 id="judul-jam">Prakiraan per jam</h2>
-            <p class="petunjuk">Batang menunjukkan peluang hujan.</p>
-            <ol class="jam" id="daftar-jam" tabindex="0"
-                aria-label="Prakiraan 8 jam ke depan, dapat digeser ke samping">
-                <li><span class="j-waktu">Sekarang</span><span class="j-suhu">33&deg;</span><span class="hujan"
-                        style="--p: 10"></span><span class="j-hujan">10%</span></li>
-                <li><span class="j-waktu">15:00</span><span class="j-suhu">34&deg;</span><span class="hujan"
-                        style="--p: 10"></span><span class="j-hujan">10%</span></li>
-                <li><span class="j-waktu">16:00</span><span class="j-suhu">33&deg;</span><span class="hujan"
-                        style="--p: 20"></span><span class="j-hujan">20%</span></li>
-                <li><span class="j-waktu">17:00</span><span class="j-suhu">31&deg;</span><span class="hujan"
-                        style="--p: 30"></span><span class="j-hujan">30%</span></li>
-                <li><span class="j-waktu">18:00</span><span class="j-suhu">29&deg;</span><span class="hujan"
-                        style="--p: 40"></span><span class="j-hujan">40%</span></li>
-                <li><span class="j-waktu">19:00</span><span class="j-suhu">28&deg;</span><span class="hujan"
-                        style="--p: 30"></span><span class="j-hujan">30%</span></li>
-                <li><span class="j-waktu">20:00</span><span class="j-suhu">27&deg;</span><span class="hujan"
-                        style="--p: 20"></span><span class="j-hujan">20%</span></li>
-                <li><span class="j-waktu">21:00</span><span class="j-suhu">27&deg;</span><span class="hujan"
-                        style="--p: 10"></span><span class="j-hujan">10%</span></li>
-            </ol>
-
-            <h2 id="judul-hari">Prakiraan 7 hari</h2>
-            <ul class="hari" id="daftar-hari">
-                <li><span class="h-nama">Rabu</span><span class="h-kondisi">Cerah berawan</span><span
-                        class="rentang"><span style="--min: 25; --maks: 34"></span></span><span class="h-suhu">25&deg; /
-                        34&deg;</span><span class="h-hujan">Hujan 10%</span></li>
-                <li><span class="h-nama">Kamis</span><span class="h-kondisi">Berawan</span><span class="rentang"><span
-                            style="--min: 25; --maks: 34"></span></span><span class="h-suhu">25&deg; /
-                        34&deg;</span><span class="h-hujan">Hujan 20%</span></li>
-                <li><span class="h-nama">Jumat</span><span class="h-kondisi">Hujan ringan</span><span
-                        class="rentang"><span style="--min: 24; --maks: 33"></span></span><span class="h-suhu">24&deg; /
-                        33&deg;</span><span class="h-hujan">Hujan 40%</span></li>
-                <li><span class="h-nama">Sabtu</span><span class="h-kondisi">Hujan sedang</span><span
-                        class="rentang"><span style="--min: 24; --maks: 32"></span></span><span class="h-suhu">24&deg; /
-                        32&deg;</span><span class="h-hujan">Hujan 60%</span></li>
-                <li><span class="h-nama">Minggu</span><span class="h-kondisi">Hujan lebat</span><span
-                        class="rentang"><span style="--min: 24; --maks: 31"></span></span><span class="h-suhu">24&deg; /
-                        31&deg;</span><span class="h-hujan">Hujan 70%</span></li>
-                <li><span class="h-nama">Senin</span><span class="h-kondisi">Berawan</span><span class="rentang"><span
-                            style="--min: 24; --maks: 33"></span></span><span class="h-suhu">24&deg; /
-                        33&deg;</span><span class="h-hujan">Hujan 30%</span></li>
-                <li><span class="h-nama">Selasa</span><span class="h-kondisi">Cerah berawan</span><span
-                        class="rentang"><span style="--min: 25; --maks: 34"></span></span><span class="h-suhu">25&deg; /
-                        34&deg;</span><span class="h-hujan">Hujan 20%</span></li>
-            </ul>
-        </section>
-
-        <!-- ===== 6. PETA HOTSPOT & SEBARAN LAPORAN WARGA (FR-12, UC-04, UC-05) ===== -->
-        <section class="bungkus peta" id="peta" aria-labelledby="judul-peta">
-            <h2 id="judul-peta">Peta hotspot dan laporan warga</h2>
-            <p class="petunjuk">Menampilkan titik panas satelit (NASA FIRMS, 24 jam terakhir) dan laporan warga
-                terverifikasi.</p>
-            <div class="legenda-peta" aria-label="Keterangan simbol peta">
-                <span><i class="titik-legenda hotspot-tinggi"></i> Hotspot kepercayaan tinggi</span>
-                <span><i class="titik-legenda hotspot-sedang"></i> Hotspot kepercayaan rendah/sedang</span>
-                <span><i class="titik-legenda pin-laporan"></i> Pin laporan warga terverifikasi</span>
-            </div>
-            <p id="status-hotspot" class="status" role="status" aria-live="polite">Memuat data hotspot NASA FIRMS...</p>
-            <div id="peta-utama" class="peta-interaktif" role="region"
-                aria-label="Peta interaktif hotspot dan laporan warga"></div>
-        </section>
-
-        <!-- ===== 7. LAPORAN WARGA (FR-19, FR-20, FR-21, FR-23) ===== -->
-        <section class="bungkus laporan" id="laporan" aria-labelledby="judul-laporan">
-            <h2 id="judul-laporan">Laporan warga terbaru</h2>
-            <p class="banner-darurat">
-                <strong>Peringatan darurat:</strong> Laporan warga berstatus <em>belum dikonfirmasi petugas</em> dan
-                bukan pengganti panggilan darurat. Jika api membahayakan, segera hubungi <strong>112</strong>,
-                <strong>BPBD setempat</strong>, atau <strong>Manggala Agni</strong>.
-            </p>
-
-            <!-- Panel Moderasi Admin tampil langsung di atas saat akun Admin masuk -->
-            <div id="panel-moderasi" class="panel-kelola panel-moderasi" hidden>
-                <h3>Moderasi laporan warga (Admin)</h3>
-                <p class="meta">Tinjau foto bukti, koordinat, dan deskripsi sebelum menyetujui laporan untuk tayang
-                    publik.</p>
-                <div id="daftar-moderasi" class="daftar-laporan"></div>
             </div>
 
-            <p id="status-laporan" class="status" role="status" aria-live="polite">Memuat laporan warga...</p>
-            <div id="daftar-laporan" class="daftar-laporan"></div>
-
-            <!-- Panel Riwayat Laporan Saya -->
-            <div id="panel-riwayat" class="panel-kelola" hidden>
-                <h3>Riwayat laporan saya</h3>
-                <p class="meta">Pantau status verifikasi, alasan penolakan, atau hapus laporan Anda sendiri.</p>
-                <div id="daftar-riwayat" class="daftar-laporan"></div>
-            </div>
-        </section>
-    </main>
-
-    <!-- ===== 8. FOOTER: sumber data dan disclaimer (FR-09) ===== -->
-    <footer class="situs-footer" id="sumber">
-        <div class="bungkus">
-            <p><strong>Sumber data:</strong> <a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a>, titik
-                panas satelit oleh <a href="https://firms.modaps.eosdis.nasa.gov/">NASA FIRMS</a>, peta oleh
-                OpenStreetMap, dan laporan warga komunitas.</p>
-            <p>Informasi ini bersifat indikatif dan bukan peringatan resmi. Rujukan resmi: BMKG dan Kementerian
-                Kehutanan (SiPongi+).</p>
-            <p class="meta">Proyek pembelajaran mata kuliah Rekayasa Perangkat Lunak. Nonkomersial.</p>
-        </div>
-    </footer>
-
-    <!-- MODAL 1: MASUK (UC-07) -->
-    <dialog id="modal-masuk" class="modal-kotak" aria-labelledby="judul-modal-masuk">
-        <form id="form-masuk" class="form-modal">
-            <div class="modal-kepala">
-                <h2 id="judul-modal-masuk">Masuk ke WeatherGuard</h2>
-                <button type="button" class="tombol-tutup" data-tutup="modal-masuk" aria-label="Tutup">&times;</button>
-            </div>
-            <p class="catatan-demo">Pendaftaran akun publik dinonaktifkan pada versi demo. Silakan masuk menggunakan
-                akun yang telah disiapkan admin.</p>
-            <p id="galat-masuk" class="pesan-kesalahan" role="alert" hidden></p>
-            <div class="bidang">
-                <label for="input-email">Email</label>
-                <input type="email" id="input-email" required autocomplete="email">
-            </div>
-            <div class="bidang">
-                <label for="input-sandi">Kata sandi</label>
-                <input type="password" id="input-sandi" required autocomplete="current-password">
-            </div>
-            <div class="modal-kaki">
-                <button type="button" class="tombol-sekunder" data-tutup="modal-masuk">Batal</button>
-                <button type="submit" id="btn-submit-masuk" class="tombol tombol-utama">Masuk</button>
-            </div>
-        </form>
-    </dialog>
-
-    <!-- MODAL 2: FORM LAPOR KEBAKARAN (UC-06) -->
-    <dialog id="modal-lapor" class="modal-kotak modal-lebar" aria-labelledby="judul-modal-lapor">
-        <form id="form-lapor" class="form-modal">
-            <div class="modal-kepala">
-                <h2 id="judul-modal-lapor">Buat laporan kebakaran</h2>
-                <button type="button" class="tombol-tutup" data-tutup="modal-lapor" aria-label="Tutup">&times;</button>
-            </div>
-            <p class="banner-darurat">
-                Laporan ini akan ditinjau admin sebelum tayang publik. Untuk keadaan darurat, hubungi
-                <strong>112</strong> atau <strong>BPBD setempat</strong> terlebih dahulu.
-            </p>
-            <p id="galat-lapor" class="pesan-kesalahan" role="alert" hidden></p>
-            <p id="info-pelapor-form" class="meta">Pelapor: -</p>
-
-            <div class="bidang">
-                <label for="input-foto">Foto bukti (1–3 foto: JPG, PNG, atau WebP; maks. 5 MB/foto)</label>
-                <input type="file" id="input-foto" accept="image/jpeg,image/png,image/webp" multiple required>
-                <small class="meta">Foto otomatis dikompresi di bawah 500 KB dan metadata lokasi (EXIF) dihapus demi
-                    privasi.</small>
-            </div>
-
-            <div class="bidang">
-                <div class="baris-label">
-                    <label>Pin lokasi kejadian (klik atau geser pin di peta)</label>
-                    <button type="button" id="btn-lokasi-saya" class="tombol-sekunder tombol-mini">Gunakan lokasi
-                        perangkat</button>
-                </div>
-                <div id="peta-pin" class="peta-pin"></div>
-                <p id="teks-koordinat" class="meta">Koordinat terpilih: -2.2100, 113.9200</p>
-            </div>
-
-            <div class="bidang">
-                <label for="input-waktu">Waktu kejadian (maksimal 24 jam terakhir)</label>
-                <input type="datetime-local" id="input-waktu" required>
-            </div>
-
-            <div class="bidang">
-                <label for="input-deskripsi">Deskripsi singkat kejadian (10–300 karakter)</label>
-                <textarea id="input-deskripsi" rows="3" minlength="10" maxlength="300" required
-                    placeholder="Contoh: Terlihat asap tebal dan api di semak belukar dekat permukiman warga..."></textarea>
-            </div>
-
-            <div class="bidang-centang">
-                <input type="checkbox" id="input-pernyataan" required>
-                <label for="input-pernyataan">Saya menyatakan informasi dan foto ini benar sepengetahuan saya, serta
-                    memahami bahwa laporan akan diperiksa admin sebelum ditayangkan.</label>
-            </div>
-
-            <div class="modal-kaki">
-                <button type="button" class="tombol-sekunder" data-tutup="modal-lapor">Batal</button>
-                <button type="submit" id="btn-submit-lapor" class="tombol tombol-utama">Kirim laporan</button>
-            </div>
-        </form>
-    </dialog>
-
-    <!-- MODAL 3: DETAIL LAPORAN (UC-05) -->
-    <dialog id="modal-detail" class="modal-kotak modal-lebar" aria-labelledby="judul-modal-detail">
-        <div class="form-modal">
-            <div class="modal-kepala">
-                <h2 id="judul-modal-detail">Detail laporan warga</h2>
-                <button type="button" class="tombol-tutup" data-tutup="modal-detail" aria-label="Tutup">&times;</button>
-            </div>
-            <div id="isi-detail"></div>
-            <div class="modal-kaki">
-                <button type="button" class="tombol-sekunder" data-tutup="modal-detail">Tutup</button>
+            <div
+                class="flex flex-wrap items-center justify-between gap-2.5 px-5 sm:px-6 py-4 border-t wg-border shrink-0">
+                <button id="sim-reset-btn" type="button" class="tombol-sekunder">Reset ke Nilai Awal</button>
+                <button type="button" data-tutup="fire-risk-modal"
+                    class="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold shadow-sm transition-colors">
+                    Tutup
+                </button>
             </div>
         </div>
     </dialog>

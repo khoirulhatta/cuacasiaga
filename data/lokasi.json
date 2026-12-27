@@ -1,107 +1,268 @@
 [
     {
-        "id": "palangka-raya",
-        "nama": "Palangka Raya",
-        "provinsi": "Kalimantan Tengah",
-        "lat": -2.21,
-        "lon": 113.92
+        "id": "aceh",
+        "nama": "Banda Aceh",
+        "provinsi": "Aceh",
+        "lat": 5.55,
+        "lon": 95.32
     },
     {
-        "id": "sampit",
-        "nama": "Sampit",
-        "provinsi": "Kalimantan Tengah",
-        "lat": -2.53,
-        "lon": 112.95
+        "id": "bali",
+        "nama": "Denpasar",
+        "provinsi": "Bali",
+        "lat": -8.65,
+        "lon": 115.22
     },
     {
-        "id": "pangkalan-bun",
-        "nama": "Pangkalan Bun",
-        "provinsi": "Kalimantan Tengah",
-        "lat": -2.68,
-        "lon": 111.62
+        "id": "banten",
+        "nama": "Serang",
+        "provinsi": "Banten",
+        "lat": -6.12,
+        "lon": 106.15
     },
     {
-        "id": "kuala-kapuas",
-        "nama": "Kuala Kapuas",
-        "provinsi": "Kalimantan Tengah",
-        "lat": -3.00,
-        "lon": 114.38
+        "id": "bengkulu",
+        "nama": "Bengkulu",
+        "provinsi": "Bengkulu",
+        "lat": -3.80,
+        "lon": 102.27
     },
     {
-        "id": "pontianak",
+        "id": "di-yogyakarta",
+        "nama": "Yogyakarta",
+        "provinsi": "DI Yogyakarta",
+        "lat": -7.80,
+        "lon": 110.36
+    },
+    {
+        "id": "dki-jakarta",
+        "nama": "Jakarta Pusat",
+        "provinsi": "DKI Jakarta",
+        "lat": -6.18,
+        "lon": 106.83
+    },
+    {
+        "id": "gorontalo",
+        "nama": "Gorontalo",
+        "provinsi": "Gorontalo",
+        "lat": 0.54,
+        "lon": 123.06
+    },
+    {
+        "id": "jambi",
+        "nama": "Jambi",
+        "provinsi": "Jambi",
+        "lat": -1.61,
+        "lon": 103.61
+    },
+    {
+        "id": "jawa-barat",
+        "nama": "Bandung",
+        "provinsi": "Jawa Barat",
+        "lat": -6.92,
+        "lon": 107.61
+    },
+    {
+        "id": "jawa-tengah",
+        "nama": "Semarang",
+        "provinsi": "Jawa Tengah",
+        "lat": -6.97,
+        "lon": 110.42
+    },
+    {
+        "id": "jawa-timur",
+        "nama": "Surabaya",
+        "provinsi": "Jawa Timur",
+        "lat": -7.25,
+        "lon": 112.75
+    },
+    {
+        "id": "kalimantan-barat",
         "nama": "Pontianak",
         "provinsi": "Kalimantan Barat",
         "lat": -0.03,
         "lon": 109.34
     },
     {
-        "id": "singkawang",
-        "nama": "Singkawang",
-        "provinsi": "Kalimantan Barat",
-        "lat": 0.91,
-        "lon": 108.98
-    },
-    {
-        "id": "ketapang",
-        "nama": "Ketapang",
-        "provinsi": "Kalimantan Barat",
-        "lat": -1.87,
-        "lon": 109.98
-    },
-    {
-        "id": "sintang",
-        "nama": "Sintang",
-        "provinsi": "Kalimantan Barat",
-        "lat": 0.07,
-        "lon": 111.49
-    },
-    {
-        "id": "banjarmasin",
+        "id": "kalimantan-selatan",
         "nama": "Banjarmasin",
         "provinsi": "Kalimantan Selatan",
         "lat": -3.32,
         "lon": 114.59
     },
     {
-        "id": "banjarbaru",
-        "nama": "Banjarbaru",
-        "provinsi": "Kalimantan Selatan",
-        "lat": -3.46,
-        "lon": 114.81
+        "id": "kalimantan-tengah",
+        "nama": "Palangka Raya",
+        "provinsi": "Kalimantan Tengah",
+        "lat": -2.21,
+        "lon": 113.92
     },
     {
-        "id": "samarinda",
+        "id": "kalimantan-timur",
         "nama": "Samarinda",
         "provinsi": "Kalimantan Timur",
         "lat": -0.49,
         "lon": 117.14
     },
     {
-        "id": "balikpapan",
-        "nama": "Balikpapan",
-        "provinsi": "Kalimantan Timur",
-        "lat": -1.24,
-        "lon": 116.85
-    },
-    {
-        "id": "bontang",
-        "nama": "Bontang",
-        "provinsi": "Kalimantan Timur",
-        "lat": 0.13,
-        "lon": 117.50
-    },
-    {
-        "id": "tarakan",
-        "nama": "Tarakan",
-        "provinsi": "Kalimantan Utara",
-        "lat": 3.30,
-        "lon": 117.63
-    },
-    {
-        "id": "tanjung-selor",
+        "id": "kalimantan-utara",
         "nama": "Tanjung Selor",
         "provinsi": "Kalimantan Utara",
         "lat": 2.84,
         "lon": 117.37
+    },
+    {
+        "id": "kepulauan-bangka-belitung",
+        "nama": "Pangkalpinang",
+        "provinsi": "Kepulauan Bangka Belitung",
+        "lat": -2.13,
+        "lon": 106.11
+    },
+    {
+        "id": "kepulauan-riau",
+        "nama": "Tanjungpinang",
+        "provinsi": "Kepulauan Riau",
+        "lat": 0.92,
+        "lon": 104.45
+    },
+    {
+        "id": "lampung",
+        "nama": "Bandar Lampung",
+        "provinsi": "Lampung",
+        "lat": -5.43,
+        "lon": 105.26
+    },
+    {
+        "id": "maluku",
+        "nama": "Ambon",
+        "provinsi": "Maluku",
+        "lat": -3.70,
+        "lon": 128.18
+    },
+    {
+        "id": "maluku-utara",
+        "nama": "Sofifi",
+        "provinsi": "Maluku Utara",
+        "lat": 0.74,
+        "lon": 127.56
+    },
+    {
+        "id": "nusa-tenggara-barat",
+        "nama": "Mataram",
+        "provinsi": "Nusa Tenggara Barat",
+        "lat": -8.58,
+        "lon": 116.12
+    },
+    {
+        "id": "nusa-tenggara-timur",
+        "nama": "Kupang",
+        "provinsi": "Nusa Tenggara Timur",
+        "lat": -10.17,
+        "lon": 123.61
+    },
+    {
+        "id": "papua",
+        "nama": "Jayapura",
+        "provinsi": "Papua",
+        "lat": -2.53,
+        "lon": 140.72
+    },
+    {
+        "id": "papua-barat",
+        "nama": "Manokwari",
+        "provinsi": "Papua Barat",
+        "lat": -0.86,
+        "lon": 134.06
+    },
+    {
+        "id": "papua-barat-daya",
+        "nama": "Sorong",
+        "provinsi": "Papua Barat Daya",
+        "lat": -0.88,
+        "lon": 131.26
+    },
+    {
+        "id": "papua-pegunungan",
+        "nama": "Wamena",
+        "provinsi": "Papua Pegunungan",
+        "lat": -4.10,
+        "lon": 138.95
+    },
+    {
+        "id": "papua-selatan",
+        "nama": "Merauke",
+        "provinsi": "Papua Selatan",
+        "lat": -8.49,
+        "lon": 140.40
+    },
+    {
+        "id": "papua-tengah",
+        "nama": "Nabire",
+        "provinsi": "Papua Tengah",
+        "lat": -3.36,
+        "lon": 135.50
+    },
+    {
+        "id": "riau",
+        "nama": "Pekanbaru",
+        "provinsi": "Riau",
+        "lat": 0.51,
+        "lon": 101.45
+    },
+    {
+        "id": "sulawesi-barat",
+        "nama": "Mamuju",
+        "provinsi": "Sulawesi Barat",
+        "lat": -2.68,
+        "lon": 118.89
+    },
+    {
+        "id": "sulawesi-selatan",
+        "nama": "Makassar",
+        "provinsi": "Sulawesi Selatan",
+        "lat": -5.14,
+        "lon": 119.41
+    },
+    {
+        "id": "sulawesi-tengah",
+        "nama": "Palu",
+        "provinsi": "Sulawesi Tengah",
+        "lat": -0.90,
+        "lon": 119.87
+    },
+    {
+        "id": "sulawesi-tenggara",
+        "nama": "Kendari",
+        "provinsi": "Sulawesi Tenggara",
+        "lat": -3.99,
+        "lon": 122.52
+    },
+    {
+        "id": "sulawesi-utara",
+        "nama": "Manado",
+        "provinsi": "Sulawesi Utara",
+        "lat": 1.49,
+        "lon": 124.84
+    },
+    {
+        "id": "sumatera-barat",
+        "nama": "Padang",
+        "provinsi": "Sumatera Barat",
+        "lat": -0.95,
+        "lon": 100.35
+    },
+    {
+        "id": "sumatera-selatan",
+        "nama": "Palembang",
+        "provinsi": "Sumatera Selatan",
+        "lat": -2.99,
+        "lon": 104.76
+    },
+    {
+        "id": "sumatera-utara",
+        "nama": "Medan",
+        "provinsi": "Sumatera Utara",
+        "lat": 3.59,
+        "lon": 98.67
     }
 ]
