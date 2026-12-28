@@ -164,7 +164,7 @@ def buat_app(layanan_cuaca=None, layanan_lokasi=None):
         except GagalAmbilData:
             return jsonify({"error": "Data cuaca belum bisa dimuat. Coba lagi beberapa saat."}), 502
         except DataTidakCukup:
-            return jsonify({"error": "Data cuaca belum cukup untuk menghitung kewaspadaan karhutla."}), 502
+            return jsonify({"error": "Data cuaca belum cukup untuk menghitung risiko kebakaran."}), 502
 
     @aplikasi.get("/api/hotspots")
     def hotspots():

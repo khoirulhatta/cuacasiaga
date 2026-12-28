@@ -1,4 +1,4 @@
-"""Indikator kewaspadaan karhutla berbasis aturan skor (FireRiskCalculator).
+"""Indikator risiko kebakaran berbasis aturan skor (FireRiskCalculator).
 
 Ambang batas merupakan DRAF ASUMSI yang terinspirasi konsep Fire Weather Index (FWI).
 Ini bukan standar resmi dan hasilnya indikatif.

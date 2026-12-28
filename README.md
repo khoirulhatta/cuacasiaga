@@ -91,9 +91,3 @@ cuacasiaga/
    ```
 
 ---
-
-## Identitas Proyek
-
-* **Mata Kuliah:** [Nama Mata Kuliah RPL]
-* **Pengembang:** [Nama Lengkap / NIM]
-* **Dosen Pengampu:** [Nama Dosen]

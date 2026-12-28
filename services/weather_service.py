@@ -1,4 +1,4 @@
-"""Orkestrator layanan cuaca, kualitas udara, titik panas, dan kewaspadaan karhutla."""
+"""Orkestrator layanan cuaca, kualitas udara, titik panas, dan risiko kebakaran."""
 from datetime import datetime, timezone
 
 from services.exceptions import FirmsBelumDikonfigurasi, GagalAmbilHotspot
