@@ -130,3 +130,57 @@ def test_endpoint_hotspots_nonaktif_dan_aktif(monkeypatch):
     assert data["mode"] == "tanggal"
     assert data["tanggal"] == "2026-10-25"
     assert data["jumlah"] == 2
+
+@pytest.mark.parametrize("kode,harapan", [
+    (None, "Tidak diketahui"),
+    ("", "Tidak diketahui"),
+    ("abc", "abc"),
+    ("20", "Rendah"),
+    ("50", "Sedang"),
+    ("85", "Tinggi"),
+    ("l", "Rendah"),
+    ("n", "Sedang"),
+    ("h", "Tinggi"),
+])
+def test_label_kepercayaan_lengkap(kode, harapan):
+    assert firms.label_kepercayaan(kode) == harapan
+
+
+@pytest.mark.parametrize("tanggal_buruk", ["", "25-10-2026", "1999-12-31"])
+def test_validasi_tanggal_tidak_valid(tanggal_buruk):
+    with pytest.raises(ValueError):
+        firms.validasi_tanggal(tanggal_buruk)
+
+
+def test_normalisasi_mode_tidak_valid():
+    with pytest.raises(ValueError):
+        firms.normalisasi_mode("mingguan")
+
+
+def test_fallback_nrt_dan_sp_berdasarkan_umur(monkeypatch):
+    monkeypatch.setenv("FIRMS_MAP_KEY", "kunci_dummy_32_karakter_12345678")
+    url_dipanggil = []
+
+    class ResponsHeaderKosong:
+        text = "latitude,longitude,acq_date,acq_time,satellite,instrument,confidence,frp\n"
+
+        def raise_for_status(self):
+            pass
+
+    def fake_get(url, *args, **kwargs):
+        url_dipanggil.append(url)
+        return ResponsHeaderKosong()
+
+    monkeypatch.setattr(firms.requests, "get", fake_get)
+    acuan = datetime(2026, 12, 27, 5, 0, tzinfo=timezone.utc)
+
+    # Umur 165 hari (> 150 dan <= 180) -> SP dulu, fallback ke NRT
+    firms.ambil_hotspot_indonesia(mode="tanggal", tanggal="2026-07-15", sekarang_utc=acuan)
+    assert any("_SP/" in u for u in url_dipanggil)
+    assert any("_NRT/" in u for u in url_dipanggil)
+
+    # Umur 98 hari (>= 90 dan <= 150) -> NRT dulu, fallback ke SP
+    url_dipanggil.clear()
+    firms.ambil_hotspot_indonesia(mode="tanggal", tanggal="2026-09-20", sekarang_utc=acuan)
+    assert any("_NRT/" in u for u in url_dipanggil)
+    assert any("_SP/" in u for u in url_dipanggil)

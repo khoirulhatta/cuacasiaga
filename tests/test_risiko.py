@@ -86,3 +86,27 @@ def test_data_cuaca_tidak_cukup(data_contoh):
     data_contoh["daily"]["time"] = ["2020-01-01"] * 14      # tanggal hari ini tidak ditemukan
     with pytest.raises(r.DataTidakCukup):
         r.hitung_kewaspadaan(data_contoh)
+
+def test_masukan_hujan_kurang_dari_tiga_dan_rh_kosong(data_contoh):
+    data_contoh["daily"]["precipitation_sum"] = [None] * len(data_contoh["daily"]["time"])
+    data_contoh["hourly"]["relative_humidity_2m"] = [None] * len(data_contoh["hourly"]["time"])
+    m = r.masukan_dari_data_mentah(data_contoh)
+    assert m["hari_kering"] is None
+    assert m["hujan_7hari"] is None
+    assert m["kelembapan"] is None
+
+
+def test_poin_hotspot_batas_bawah():
+    assert r.poin_hotspot(1) == 1
+
+
+def test_hitung_skor_kosong():
+    with pytest.raises(r.DataTidakCukup):
+        r.hitung_skor({})
+
+
+def test_hitung_kewaspadaan_sebagian_faktor_hilang(data_contoh):
+    data_contoh["daily"]["temperature_2m_max"][:] = [None] * len(data_contoh["daily"]["time"])
+    hasil = r.hitung_kewaspadaan(data_contoh, jumlah_hotspot=1)
+    assert hasil["skor_maks"] == 15  # 4 faktor cuaca + 1 hotspot
+    assert "Sebagian faktor cuaca tidak tersedia dan tidak ikut dihitung." in hasil["catatan"]
