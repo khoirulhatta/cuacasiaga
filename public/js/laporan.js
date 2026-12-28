@@ -74,7 +74,7 @@
                     onClickKoordinat(e.latlng.lat, e.latlng.lng);
                     L.popup()
                         .setLatLng(e.latlng)
-                        .setContent(`Memuat cuaca & risiko karhutla di:<br><strong>${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)}</strong>`)
+                        .setContent(`Memuat cuaca & risiko kebakaran di:<br><strong>${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)}</strong>`)
                         .openOn(this.petaUtama);
                 }
             });

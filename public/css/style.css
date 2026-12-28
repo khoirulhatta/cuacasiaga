@@ -554,7 +554,7 @@ body:not(:has(#btn-buka-masuk:not([hidden]))) .hint-masuk-lapor {
     }
 }
 
-/* ---------- 9. Kewaspadaan Karhutla (Skala & Tabel Faktor) ---------- */
+/* ---------- 9. Risiko Kebakaran (Skala & Tabel Faktor) ---------- */
 .kategori[data-tingkat="rendah"] {
     background-color: var(--badge-emerald-bg);
     color: var(--badge-emerald-fg);

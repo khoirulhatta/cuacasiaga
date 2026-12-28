@@ -1,4 +1,4 @@
-// main.js - Dasbor cuaca, prakiraan 48 jam, siklus surya, parameter lengkap & risiko karhutla (OOP ES6)
+// main.js - Dasbor cuaca, prakiraan 48 jam, siklus surya, parameter lengkap & risiko kebakaran (OOP ES6)
 (function () {
     const { GeoUtils, WeatherApiClient } = window.WG;
     const byId = (id) => document.getElementById(id);
@@ -1330,7 +1330,7 @@
                 }
                 if (aqiTeks) {
                     const pm25 = aqi.pm2_5 !== null && aqi.pm2_5 !== undefined ? Number(aqi.pm2_5).toFixed(1) : '-';
-                    aqiTeks.textContent = `Indikator PM2.5: ${pm25} \u00b5g/m\u00b3 \u2022 Pantau lonjakan asap di sekitar titik karhutla.`;
+                    aqiTeks.textContent = `Indikator PM2.5: ${pm25} \u00b5g/m\u00b3`;
                 }
             } else if (aqiTeks) {
                 aqiTeks.textContent = 'Data kualitas udara sementara tidak tersedia untuk lokasi ini.';
@@ -1418,10 +1418,10 @@
 
                 if (resRisiko.status === 'fulfilled') {
                     this.tampilkanKewaspadaan(resRisiko.value);
-                    this.perbaruiStatusData(true, 'Cuaca, prakiraan, dan kewaspadaan karhutla dihitung dari data Open-Meteo. Ambang skor masih draf asumsi.');
+                    this.perbaruiStatusData(true, 'Cuaca, prakiraan, dan risiko kebakaran dihitung dari data Open-Meteo. Ambang skor masih draf asumsi.');
                 } else {
-                    this.tampilkanKesalahanWaspada('Kewaspadaan karhutla belum bisa dihitung: ' + resRisiko.reason.message);
-                    this.perbaruiStatusData(true, 'Cuaca dan prakiraan berasal dari Open-Meteo. Kewaspadaan karhutla belum tersedia.');
+                    this.tampilkanKesalahanWaspada('Risiko kebakaran belum bisa dihitung: ' + resRisiko.reason.message);
+                    this.perbaruiStatusData(true, 'Cuaca dan prakiraan berasal dari Open-Meteo. Risiko kebakaran belum tersedia.');
                 }
                 byId('status').textContent = '';
             } catch (e) {
